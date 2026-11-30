@@ -1,0 +1,40 @@
+# Decisions
+
+## F01 — November 30, 2026
+
+- Work only on the build foundation; F02 and later remain pending.
+- Test phone confirmed by user: Redmi 10C running Android 13.
+- Start with API 26 minimum, API 36 compile/target. The test phone is supported.
+- Use the verified AGP 8.13.2 / Gradle 8.13 / JDK 17 baseline with Kotlin 2.2.21, Activity 1.11.0, and Compose BOM 2025.12.00. These are intentionally pinned stable versions, not a claim to be the newest releases.
+- Use provisional namespace `com.mytracker.app` and development application ID `com.mytracker.app.dev`. Confirm production identity before distribution outside testing.
+- Use manual cloud APK delivery and pull-request verification to limit CI usage.
+- Persistent development signing is required to distribute APKs. Verification builds never distribute an ephemeral-key APK.
+- Generate signing material locally with Node/OpenSSL, without Java or Android Studio. Keep it ignored and out of logs. Production signing is separate.
+- No Supabase setup or secrets are needed for F01.
+- Cloud compilation and phone installation must pass before marking F01 done.
+
+## F02 preparation — November 30, 2026
+
+- User requested continued development and confirmed `https://github.com/JudelBagisan/my-tracker` is an existing private repository.
+- Unauthenticated API access and the available Git credentials cannot read the private repository. GitHub integration access is not available in the current session.
+- Prepare independent theme/navigation source while F01 cloud/device checks remain pending; neither F01 nor F02 is marked complete. F03 remains untouched.
+- Initialized a local Git repository on `main` and set `origin`. There are no commits/pushes; inspect the remote history once authenticated before integrating local files.
+- Local Git commands may need a command-scoped `-c safe.directory='D:/COMMI/App Development'` because the sandbox and desktop user have different ownership. No global trust configuration was changed.
+- Keep shell navigation state in `rememberSaveable` and preserve each screen's saved scroll state. No new dependency or coroutine layer is needed for UI-only navigation.
+- Use Material 3's bottom navigation at normal font sizes. At font scale 1.3 or above, or widths below 360dp, use a labeled, scrollable destination chooser so labels are not squeezed into five narrow tabs.
+- No custom motion, sample finances, fake login, or inert save buttons. Only navigation is interactive; future features are labeled coming soon.
+- Use shared semantic colors, spacing, cards, buttons, text fields, and state-card components. A full visual/device review is outstanding.
+
+## GitHub access follow-up
+
+- GitHub reports `JudelBagisan/my-tracker` as public and initially empty. The user explicitly chose to keep it public.
+- The previously saved Git credential has read-only repository access. A separate GitHub CLI browser sign-in is being prepared for an account with write access.
+- The portable CLI and its project-specific configuration are under ignored `.tools/`. Existing global Git authentication settings are not replaced.
+- Public source publication remains subject to excluding all signing files, credentials, and local tooling. The development signing identity stays in repository secrets for cloud builds.
+
+## Toolchain sources
+
+- [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
+- [Compose December 2025 stable BOM](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)
+- [Activity releases](https://developer.android.com/jetpack/androidx/releases/activity)
+- [Gradle distribution checksums](https://gradle.org/release-checksums/)

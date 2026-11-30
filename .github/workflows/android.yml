@@ -1,0 +1,122 @@
+name: Android build
+
+on:
+  workflow_dispatch:
+    inputs:
+      installable:
+        description: Build a phone-installable APK using the persistent test key
+        required: true
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+
+      - name: Validate wrapper and cache Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Install pinned Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+
+      - name: Restore persistent test signing key
+        if: github.event_name == 'workflow_dispatch' && inputs.installable
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$TEST_KEYSTORE_BASE64" || -z "$TEST_KEYSTORE_PASSWORD" ]]; then
+            echo '::error::Add TEST_KEYSTORE_BASE64 and TEST_KEYSTORE_PASSWORD repository secrets. See docs/cloud-build.md.'
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$TEST_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-tracker-test.p12"
+          keytool -list -keystore "$RUNNER_TEMP/my-tracker-test.p12" -storetype PKCS12 \
+            -storepass:env TEST_KEYSTORE_PASSWORD -alias my-tracker-test > /dev/null
+          echo "TEST_KEYSTORE_FILE=$RUNNER_TEMP/my-tracker-test.p12" >> "$GITHUB_ENV"
+
+      - name: Lint, test, and assemble
+        env:
+          TEST_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.installable && secrets.TEST_KEYSTORE_PASSWORD || '' }}
+        run: bash ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify APK signature and create checksum
+        if: github.event_name == 'workflow_dispatch' && inputs.installable
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p delivery
+          cp app/build/outputs/apk/debug/app-debug.apk "delivery/my-tracker-dev-${BUILD_NUMBER}.apk"
+          cd delivery
+          sha256sum ./*.apk > SHA256SUMS.txt
+
+      - name: Upload installable APK
+        if: github.event_name == 'workflow_dispatch' && inputs.installable
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: my-tracker-dev-${{ github.run_number }}
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload check reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: checks-${{ github.run_number }}
+          path: |
+            app/build/reports/lint-results-debug.*
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/my-tracker-test.p12"
+
+      - name: Summarize
+        if: success()
+        env:
+          INSTALLABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.installable }}
+        run: |
+          if [[ "$INSTALLABLE" == 'true' ]]; then
+            echo 'APK ready in the my-tracker-dev artifact. Install it on the test phone and record the result in docs/device-checks.md.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Verification passed. No APK was distributed. Add the persistent signing secrets and manually run with installable enabled for a phone build.' >> "$GITHUB_STEP_SUMMARY"
+          fi

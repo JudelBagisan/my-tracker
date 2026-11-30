@@ -1,0 +1,183 @@
+package com.mytracker.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.mytracker.app.core.designsystem.TrackerSpacing
+import com.mytracker.app.feature.home.HomeScreen
+import com.mytracker.app.feature.shell.FeaturePlaceholder
+import com.mytracker.app.feature.shell.SettingsScreen
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MyTrackerApp() {
+    var destinationName by rememberSaveable { mutableStateOf(AppDestination.Home.name) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var sectionPickerOpen by rememberSaveable { mutableStateOf(false) }
+    val destination = AppDestination.entries.firstOrNull { it.name == destinationName }
+        ?: AppDestination.Home
+    val savedScreens = rememberSaveableStateHolder()
+    val useSectionPicker = LocalDensity.current.fontScale >= 1.3f ||
+        LocalConfiguration.current.screenWidthDp < 360
+
+    BackHandler(enabled = !sectionPickerOpen && (settingsOpen || destination != AppDestination.Home)) {
+        if (settingsOpen) settingsOpen = false else destinationName = AppDestination.Home.name
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(stringResource(if (settingsOpen) R.string.settings_title else R.string.app_name))
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                ),
+                navigationIcon = {
+                    if (settingsOpen) {
+                        IconButton(onClick = { settingsOpen = false }) {
+                            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+                        }
+                    }
+                },
+                actions = {
+                    if (!settingsOpen) {
+                        IconButton(onClick = { settingsOpen = true }) {
+                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.open_settings))
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (!settingsOpen) {
+                if (useSectionPicker) {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        OutlinedButton(
+                            onClick = { sectionPickerOpen = true },
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = TrackerSpacing.large, vertical = TrackerSpacing.small)
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
+                        ) {
+                            Text(stringResource(R.string.change_section, stringResource(destination.label)))
+                        }
+                    }
+                } else {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        AppDestination.entries.forEach { item ->
+                            NavigationBarItem(
+                                selected = item == destination,
+                                onClick = { destinationName = item.name },
+                                icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                                label = { Text(stringResource(item.label)) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val screenKey = if (settingsOpen) "settings" else destination.name
+            savedScreens.SaveableStateProvider(screenKey) {
+                val contentModifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(TrackerSpacing.large)
+                when {
+                    settingsOpen -> SettingsScreen(contentModifier)
+                    destination == AppDestination.Home -> HomeScreen(
+                        modifier = contentModifier,
+                        onOpenExpenses = { destinationName = AppDestination.Expenses.name },
+                        onOpenCalendar = { destinationName = AppDestination.Calendar.name },
+                    )
+                    else -> FeaturePlaceholder(destination, contentModifier)
+                }
+            }
+        }
+    }
+
+    if (sectionPickerOpen) {
+        AlertDialog(
+            onDismissRequest = { sectionPickerOpen = false },
+            title = { Text(stringResource(R.string.choose_section)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TrackerSpacing.small),
+                ) {
+                    AppDestination.entries.forEach { item ->
+                        TextButton(
+                            onClick = {
+                                destinationName = item.name
+                                sectionPickerOpen = false
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .semantics { selected = item == destination },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(TrackerSpacing.medium),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(painterResource(item.icon), null, Modifier.size(24.dp))
+                                Text(stringResource(item.label), modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { sectionPickerOpen = false }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+}

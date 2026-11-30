@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Tracker</string>
+    <string name="build_label">Test version %1$s</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_expenses">Expenses</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_insights">Insights</string>
+    <string name="nav_shared">Shared</string>
+    <string name="settings_title">Settings</string>
+    <string name="open_settings">Open settings</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="choose_section">Choose a section</string>
+    <string name="change_section">%1$s · Change section</string>
+    <string name="home_title">Your day. Your spending.</string>
+    <string name="home_description">A little more clarity, every day.</string>
+    <string name="home_spending_title">Make room for what matters.</string>
+    <string name="home_spending_description">Your spending overview will live here as expense tracking becomes available.</string>
+    <string name="home_calendar_title">Keep your plans close.</string>
+    <string name="home_calendar_description">Your upcoming activities will appear here when your calendar is ready.</string>
+    <string name="open_expenses">Open expenses</string>
+    <string name="open_calendar">Open calendar</string>
+    <string name="coming_soon">Coming soon</string>
+    <string name="expenses_description">A place for your purchases, categories, and daily spending. Expense entry is not available yet.</string>
+    <string name="calendar_description">Your activities, dates, and reminders will come together here. Scheduling is not available yet.</string>
+    <string name="insights_description">See your spending patterns and biggest expenses once expense tracking is available.</string>
+    <string name="shared_description">Shared expense books and calendars will appear here. Invitations and collaboration are not available yet.</string>
+    <string name="settings_heading">Make it yours.</string>
+    <string name="settings_preferences_title">Personal preferences</string>
+    <string name="settings_preferences_description">Account, timezone, and reminder preferences will be available as those features are added.</string>
+    <string name="about_title">About</string>
+</resources>
