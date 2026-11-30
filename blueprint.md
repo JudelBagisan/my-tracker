@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: F01 cloud build/access pending; F02 theme/navigation source prepared, awaiting compilation and device checks. See `docs/progress.md`.
+Status: F01 source published and signing configured; cloud execution blocked by GitHub account billing. F02 source prepared, awaiting compilation and device checks. See `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -302,7 +302,7 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F01 — Reproducible cloud APK build
 
-- Status: in_progress
+- Status: blocked
 - Depends on: none.
 - Scope: minimal Kotlin/Compose app, pinned toolchain, Gradle Wrapper, private-source workflow as appropriate, CI checks, downloadable APK, stable signing setup.
 - Acceptance: successful cloud build; APK installs and launches on the user's Android phone; a second build updates that installation.
@@ -311,7 +311,7 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 ### F02 — Theme and navigation shell
 
 - Status: in_progress
-- Depends on: F01 for completion. Independent UI source preparation has proceeded while private-repository authentication is pending; this does not waive F01 build/device acceptance.
+- Depends on: F01 for completion. Independent UI source preparation has proceeded; this does not waive F01 build/device acceptance. GitHub access is now configured, but the account billing lock prevents builds.
 - Scope: design tokens, reusable buttons/cards/fields, five destinations, settings entry, placeholder states.
 - Acceptance: navigation works on the phone; large text remains usable; green/white styling and touch targets are reviewed.
 - Stop: UI shell. No database integration or fabricated working features.
@@ -583,4 +583,4 @@ This blueprint does not freeze current SDK versions, platform policies, or servi
 
 ## 11. First implementation session
 
-The initial F01 source setup is prepared. The test phone is a Redmi 10C on Android 13, and the repository is `JudelBagisan/my-tracker` (public, as subsequently confirmed by the user). F02 source has been prepared during the follow-up continuation. Next, obtain write access to the repository, inspect its existing contents before publishing local work, and finish the cloud build and device checks for F01/F02. Do not start authentication, database migrations, or expense functionality until these checks pass.
+F01 source is published to `JudelBagisan/my-tracker` (public by user choice), GitHub owner access is configured, and the signing secrets are set. The first workflow was blocked by a GitHub account billing lock. The user chose to resolve billing. After confirmation, run an installable cloud build and finish F01/F02 checks on the Redmi 10C running Android 13. Do not start authentication, database migrations, or expense functionality until these checks pass.

@@ -28,9 +28,12 @@
 ## GitHub access follow-up
 
 - GitHub reports `JudelBagisan/my-tracker` as public and initially empty. The user explicitly chose to keep it public.
-- The previously saved Git credential has read-only repository access. A separate GitHub CLI browser sign-in is being prepared for an account with write access.
+- The previously saved Git credential has read-only repository access. Separate GitHub CLI browser sign-in is now complete as `JudelBagisan`, with repository owner permissions.
 - The portable CLI and its project-specific configuration are under ignored `.tools/`. Existing global Git authentication settings are not replaced.
 - Public source publication remains subject to excluding all signing files, credentials, and local tooling. The development signing identity stays in repository secrets for cloud builds.
+- The user explicitly approved sending the existing development keystore/password to GitHub Actions secrets. Both secrets are configured; credential values were never printed or committed.
+- Initial source commit `2d94967` is published. Verification run `46428266499` did not start because GitHub reports an account billing lock.
+- The user chose to resolve GitHub billing instead of downloading local Java/Android build tools. Do not install a local toolchain or repeatedly rerun workflows without a change in that condition.
 
 ## Toolchain sources
 

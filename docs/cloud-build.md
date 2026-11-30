@@ -2,13 +2,15 @@
 
 ## Repository
 
-The user selected [JudelBagisan/my-tracker](https://github.com/JudelBagisan/my-tracker) and subsequently confirmed that it should remain **public**. The local Git repository is initialized on `main` with that URL as `origin`; source publication and the cloud build are awaiting an account with write access. Recheck remote history before the first commit/push; do not overwrite existing history.
+The user selected [JudelBagisan/my-tracker](https://github.com/JudelBagisan/my-tracker) and confirmed that it should remain **public**. The initial source is published on `main` (`2d94967`). GitHub CLI is authenticated as the owner, and both signing secrets are configured with explicit user approval.
+
+The [first verification run](https://github.com/JudelBagisan/my-tracker/actions/runs/46428266499) was blocked before execution by a GitHub account billing lock. The user is resolving that issue. Once unlocked, run an installable workflow; no local Android Studio, emulator, JDK, or SDK has been installed.
 
 Commit the Gradle Wrapper JAR/scripts, source, workflow, and project documentation. Never commit `.signing/`, `.tools/`, local environment files, or credentials. `.agents/` remains local and is excluded from the repository.
 
 ## One-time persistent test signing
 
-The installable workflow requires one reusable signing key. An ephemeral CI debug key changes between machines and prevents normal updates on the phone. This project therefore only distributes APKs when the persistent key is supplied.
+The installable workflow requires one reusable signing key. Both repository secrets have already been configured for this project. The following instructions are for recovery or a fresh setup, not a requirement to repeat setup. An ephemeral CI debug key changes between machines and prevents normal updates on the phone. This project therefore only distributes APKs when the persistent key is supplied.
 
 1. The test key was already generated and verified in this workspace during F01. Reuse it. For a fresh setup with no existing signing identity, run `node scripts/create-test-signing.mjs` once. Node.js and OpenSSL are sufficient; Git for Windows includes OpenSSL. The script refuses to overwrite existing keys.
 2. Securely back up `.signing/my-tracker-test.p12` and `.signing/test-keystore-password.txt`. These files are ignored by Git. Never paste their contents into chat.
