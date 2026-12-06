@@ -36,7 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,8 +57,9 @@ fun MyTrackerApp() {
     val destination = AppDestination.entries.firstOrNull { it.name == destinationName }
         ?: AppDestination.Home
     val savedScreens = rememberSaveableStateHolder()
-    val useSectionPicker = LocalDensity.current.fontScale >= 1.3f ||
-        LocalConfiguration.current.screenWidthDp < 360
+    val density = LocalDensity.current
+    val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val useSectionPicker = density.fontScale >= 1.3f || windowWidth < 360.dp
 
     BackHandler(enabled = !sectionPickerOpen && (settingsOpen || destination != AppDestination.Home)) {
         if (settingsOpen) settingsOpen = false else destinationName = AppDestination.Home.name

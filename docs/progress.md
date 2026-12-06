@@ -1,54 +1,46 @@
 # Progress handoff
 
-Feature IDs and status: **F01 — blocked (GitHub account billing lock)**; **F02 — in_progress (source prepared, uncompiled)**.
+Updated: December 6, 2026.
 
-Branch/commit: `main`; initial source commit `2d94967` published to `https://github.com/JudelBagisan/my-tracker`. The user explicitly chose to keep the repository public. Authenticated GitHub CLI access is confirmed as `JudelBagisan`, with repository administration/write permissions.
+Feature status: **F01 and F02 — awaiting_device_check**. F03 and later remain pending.
 
-Implemented:
-- Kotlin/Compose Android app with a green/white theme and app shell.
-- Pinned Gradle/Android/Kotlin dependencies and cloud workflow.
-- Verification-only runs and separately enabled installable APK delivery.
-- Persistent development-signing helper and repository-secret instructions.
-- Generated and verified the persistent development PKCS12 key locally; its key and password remain only in ignored `.signing/` files. Reuse them rather than regenerating.
-- Redmi 10C / Android 13 device checklist.
-- F02: shared theme tokens, cards/buttons/text-field/state components; five destinations and settings; Home shortcuts; saveable tab/settings state and per-screen scroll state; accessible section chooser for larger text/narrow screens; vector icons and string resources.
-- Feature screens are honest coming-soon placeholders. No authentication, expenses, calendar operations, data persistence, or sharing functionality is implemented.
-- Both development signing credentials are now stored as GitHub Actions secrets, following explicit user approval. No signing material was committed or printed.
+## Completed
 
-This continuation: completed GitHub authentication, inspected the empty remote, checked/staged the source, published the initial commit, configured signing secrets, and launched the verification workflow. Documentation records the account-level build blocker.
+- Kotlin/Compose green-and-white navigation shell with Home, Expenses, Calendar, Insights, Shared, and Settings.
+- Saveable tab/settings state, per-screen scroll state, larger-text section chooser, reusable components, and clearly labeled coming-soon feature screens.
+- Public source repository: https://github.com/JudelBagisan/my-tracker, branch main. Initial source commit: 2d94967; cloud-blocker handoff: 55dd973.
+- User authorized local command-line builds after GitHub Actions was blocked by an account billing lock.
+- Workspace-local Java 17.0.17+10, Android command-line tools 19.0, API 36 platform revision 2, build-tools 35.0.0, and platform-tools 37.0.3. No Android Studio or emulator installed.
+- Reusable scripts/build-local.ps1 configures only process-local environment, uses two workers, runs lint/available tests/assembly, verifies signing, and writes APK/checksum files to ignored dist/.
+- Existing development signing identity retained. Credentials remain in ignored .signing/ and, with explicit user approval, GitHub Actions secrets. They were never printed or committed.
+- Fixed API 26 theme compatibility using values-v27 and dark system-navigation fallback; replaced configuration width with WindowInfo sizing; added explicit no-backup/device-transfer rules.
 
-Checks run and results:
-- GitHub Actions workflow passed actionlint 1.7.7.
-- Gradle Wrapper JAR matches Gradle's published SHA-256 checksum; distribution checksum is pinned.
-- Android XML files parse successfully.
-- Signing helper passed Node syntax validation and OpenSSL PKCS12 verification.
-- Re-running the helper refuses replacement and preserves both existing signing files (checked by hashes, without logging secrets).
-- Pinned AGP, Kotlin, Compose compiler plugin, Compose BOM, and Activity artifacts were found in their official repositories.
-- No Android compilation, Android lint, JVM test execution, or device execution has run. No Java or Android SDK was installed locally.
-- F02 static checks: all 11 Android XML files parse, all string/drawable references in 7 Kotlin files resolve, and 30 string names are unique. These checks are not a Kotlin compilation or visual verification.
-- Git confirms both signing files and local tooling are ignored. Private-repository access returned not found with currently available credentials; the user confirmed it exists and is private.
-- Subsequent GitHub inspection confirmed the repository is public; the user approved retaining that visibility. GitHub CLI authentication now has the required permissions.
-- Initial staged-source check: 37 files, no forbidden signing/tool files; whitespace check passed after normalization.
-- GitHub run `46428266499` failed before any job step with: "The job was not started because your account is locked due to a billing issue." This is not a Kotlin, Gradle, or app test result.
+## Verification
 
-Cloud build: [verification run 46428266499](https://github.com/JudelBagisan/my-tracker/actions/runs/46428266499), failed before execution because of the billing lock. No APK exists yet.
+- Build 1: BUILD SUCCESSFUL in 2m 11s. Build 2: BUILD SUCCESSFUL in 1m 45s.
+- Kotlin compilation, lintDebug, assembleDebug, and APK v2 signature verification passed for both builds.
+- Lint: zero errors; six dependency-version advisories remain. Keep the tested pinned toolchain for this milestone.
+- testDebugUnitTest: NO-SOURCE, not a claim of executed unit tests. The shell has no business-logic tests yet.
+- Both APKs have the same signer certificate SHA-256: 780215032ee21d8e3711de9505eee134260f5a9e72bc50a715179cc48108c216.
+- Package: com.mytracker.app.dev. Minimum API 26; target API 36. Versions: 0.1.1-dev (code 1), 0.1.2-dev (code 2).
+- No connected phone was detected. Installation, visual correctness, runtime navigation, and on-device update behavior have NOT been verified.
 
-Device checks still pending: F01 install/update checks and F02 navigation, restoration, large-text chooser, TalkBack, layout, and system-bar checks in `docs/device-checks.md`.
+## Deliverables
 
-Decisions: see `docs/decisions.md`. Independent F02 source preparation proceeded on the user's continuation request, while F01 acceptance stays open. F03 and later remain pending.
+- dist/my-tracker-dev-1.apk and matching .sha256: first installation.
+- dist/my-tracker-dev-2.apk and matching .sha256: install over build 1 without uninstalling.
+- app/build/reports/lint-results-debug.html: lint report.
+- .tools/local-build-resume.log and .tools/local-build-update.log: successful build logs (ignored).
 
-Blocker: GitHub account billing lock prevents hosted jobs from starting. The user chose to resolve GitHub billing rather than install local build tools. Wait for confirmation that the account is unlocked before another build attempt. Local Java/Android SDK remain uninstalled.
+## Next action
 
-GitHub access: use `.tools/gh/bin/gh.exe` with `GH_CONFIG_DIR` pointing to `.tools/github-config`. The authenticated CLI is `JudelBagisan`; the older global Git credential belongs to a different account and lacks push access. Do not replace global authentication or print tokens. For Git pushes, use the CLI credential for this command only. Signing secrets are already set; do not regenerate or re-upload them unnecessarily.
+Have the user install build 1 on the Redmi 10C / Android 13, check the five destinations, Settings/Back, rotation, and large text, then install build 2 over it and verify the version changes in Settings. Record actual results in docs/device-checks.md. If USB debugging is authorized and a device is connected, use the local adb executable to assist. Do not mark F01/F02 done until device checks pass; do not start F03 without resolving the acceptance checks.
 
-Exact next action after the user confirms GitHub billing is resolved: dispatch `android.yml` on `main` with `installable=true`. That workflow includes lint, available tests, compilation, signing verification, and APK upload. Follow the run to completion, fix actual compilation/lint failures if any, download the APK, and record phone results. Do not begin F03 until F01/F02 checks pass.
+Next local build number must be 3 or greater. See docs/local-build.md. Future cloud version codes must also exceed the installed version.
 
-Remaining F01 substeps:
-- F01a local scaffolding and static validation: complete.
-- F01b real cloud compilation and installable APK: blocked by GitHub account billing lock; source/access/signing setup is ready.
-- F01c first install and second-build update test: pending F01b and user device results.
+## GitHub access and cloud limitation
 
-Remaining F02 substeps:
-- F02a theme/navigation source preparation: implemented, static checks passed.
-- F02b cloud compilation/lint and fixes: pending a cloud job after the billing lock is resolved.
-- F02c physical-device visual, navigation, and accessibility review: pending F02b.
+- CLI: .tools/gh/bin/gh.exe; GH_CONFIG_DIR must point to .tools/github-config. Authenticated account: JudelBagisan.
+- The old global Git credential belongs to another account. Use the CLI credential only for the command; do not replace global authentication or log tokens.
+- Repository is public by explicit user choice. Never upload .signing/, .tools/, or credentials. APKs are local deliverables, not committed to source.
+- Hosted runs 46428266499 and 46429657919 failed before any job step due to GitHub account billing. Do not retry until billing changes. Local builds now bypass this blocker through the user's chosen environment.

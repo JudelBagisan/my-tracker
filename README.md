@@ -2,11 +2,11 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
 
-Current scope: **F01 build foundation and F02 theme/navigation source**. The shell includes Home, Expenses, Calendar, Insights, Shared, and Settings. Feature destinations are explicitly labeled as coming soon; expense entry, authentication, and scheduling are not implemented. Compilation and phone verification are still pending.
+Current scope: **F01 build foundation and F02 theme/navigation**. Local compilation, Android lint, and APK signature verification passed on December 6, 2026. Phone verification is pending. The shell includes Home, Expenses, Calendar, Insights, Shared, and Settings. Feature destinations are explicitly labeled as coming soon; expense entry, authentication, and scheduling are not implemented.
 
 ## Build and test
 
-Use GitHub Actions; Android Studio and a local emulator are not required. Follow [cloud-build setup](docs/cloud-build.md).
+Use the workspace-local command-line tools; Android Studio and an emulator are not required. See [local-build instructions](docs/local-build.md). The [GitHub Actions setup](docs/cloud-build.md) remains available, but the account's billing lock currently prevents hosted jobs.
 
 - Confirmed test phone: Redmi 10C, Android 13.
 - Minimum: Android 8 / API 26.
@@ -15,13 +15,13 @@ Use GitHub Actions; Android Studio and a local emulator are not required. Follow
 - Compile/target SDK: 36. Build tools: 35.0.0.
 - Production signing and app-store publication are not configured.
 
-Optional local build, only with JDK 17 and the required Android SDK packages already installed:
+Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\gradlew.bat :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+.\scripts\build-local.ps1 -BuildNumber 1
 ```
 
-Without persistent test signing environment variables this local command uses the machine's default debug key. Do not install such an APK over the cloud test installation.
+Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
 
 ## Continue work
 

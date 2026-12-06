@@ -4,7 +4,7 @@
 
 The user selected [JudelBagisan/my-tracker](https://github.com/JudelBagisan/my-tracker) and confirmed that it should remain **public**. The initial source is published on `main` (`2d94967`). GitHub CLI is authenticated as the owner, and both signing secrets are configured with explicit user approval.
 
-The [first verification run](https://github.com/JudelBagisan/my-tracker/actions/runs/46428266499) was blocked before execution by a GitHub account billing lock. The user is resolving that issue. Once unlocked, run an installable workflow; no local Android Studio, emulator, JDK, or SDK has been installed.
+The [first verification run](https://github.com/JudelBagisan/my-tracker/actions/runs/46428266499) and [subsequent retry](https://github.com/JudelBagisan/my-tracker/actions/runs/46429657919) were blocked before execution by a GitHub account billing lock. The user subsequently authorized a [local command-line build](local-build.md). Workspace-local Java and Android SDK tools are now installed; no Android Studio or emulator was installed. Once GitHub is unlocked, the cloud workflow can be used again, keeping its version code above the latest installed local build.
 
 Commit the Gradle Wrapper JAR/scripts, source, workflow, and project documentation. Never commit `.signing/`, `.tools/`, local environment files, or credentials. `.agents/` remains local and is excluded from the repository.
 

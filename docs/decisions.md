@@ -35,6 +35,25 @@
 - Initial source commit `2d94967` is published. Verification run `46428266499` did not start because GitHub reports an account billing lock.
 - The user chose to resolve GitHub billing instead of downloading local Java/Android build tools. Do not install a local toolchain or repeatedly rerun workflows without a change in that condition.
 
+## Local build — user-authorized fallback
+
+- After another hosted run was blocked, the user explicitly requested "build locally."
+- Installed checksum-verified Temurin JDK 17.0.17+10 and Android command-line tools 19.0 under ignored `.tools/`.
+- SDK packages: Android API 36 platform revision 2, build-tools 35.0.0, platform-tools 37.0.3. SDK licenses were accepted as part of installation.
+- Google full-file transfers stalled; the command-line-tools archive was retrieved using byte ranges and checked against the full official archive checksum before extraction.
+- No Android Studio, emulator, VM, or system-wide PATH/JAVA_HOME configuration was installed.
+- Added `scripts/build-local.ps1` to temporarily configure the toolchain and signing environment, limit Gradle to two workers, verify the APK signature, and place deliverables in ignored `dist/`.
+- Retain the same development signing identity used by GitHub Actions. Keep version codes increasing when switching between local and cloud builds.
+
+## Successful local build — December 6, 2026
+
+- Fixed Android 8.0 compatibility by moving `windowLightNavigationBar` into a version-qualified `values-v27` theme and providing a dark navigation-bar fallback for API 26.
+- Updated narrow-window detection to `LocalWindowInfo.containerSize` instead of deprecated configuration sizing.
+- Added explicit exclusions for system cloud backup/device transfer, retaining the app's existing no-backup policy. User-requested exports remain a later feature.
+- Local Kotlin compilation, Android lint, APK assembly, and v2 signature verification passed. Lint has zero errors and six dependency-version advisories; pinned compatible dependencies remain unchanged.
+- The JVM test task reports `NO-SOURCE`: there are no business-logic unit tests in the shell yet. No runtime/device testing is implied by build success.
+- Build 1 uses `com.mytracker.app.dev`, version code 1, min SDK 26, target SDK 36. A second build is prepared for the required install-over-existing update test.
+
 ## Toolchain sources
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

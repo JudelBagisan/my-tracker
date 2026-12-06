@@ -2,7 +2,7 @@
 
 Device: Redmi 10C · Android 13 (confirmed by user).
 
-No APK has been built or installed for this project yet.
+Local builds 1 (`0.1.1-dev`) and 2 (`0.1.2-dev`) passed compilation, lint, and signature verification on December 6, 2026. APKs are in `dist/my-tracker-dev-1.apk` and `dist/my-tracker-dev-2.apk`, signed by the same certificate. Install build 1 first, then install build 2 without uninstalling. No phone was connected during the build, so installation and runtime behavior remain unverified.
 
 | Check | Build/run | Result |
 |---|---|---|
@@ -14,7 +14,7 @@ No APK has been built or installed for this project yet.
 
 ## F02 theme and navigation
 
-The source is prepared; none of these checks has been executed on a device.
+The source compiles and passes lint; none of these checks has been executed on a device.
 
 | Check | Build/run | Result |
 |---|---|---|
