@@ -65,7 +65,17 @@
 - Public build configuration is supplied from ignored local properties or environment variables. Reject privileged/legacy keys in the Android build. CI reads publishable settings from repository variables; signing credentials remain secrets.
 - Tests cover input validation, malicious/ambiguous callback rejection, duplicate taps, queued links, recovery gating, cancellation, offline logout messaging, and registration notices. They do not establish live email delivery or Android Keystore behavior.
 
-## Toolchain source links
+## F04 personal foundation — December 6, 2026
+
+- User accepted F03's phone checks and requested the next feature. Implement F04 only, keeping development bounded by feature card.
+- Applied the requested local Supabase and Supabase Postgres skills. Inspected the selected project's empty public schema and migration history before changes.
+- Add profiles, typed personal collections, and owner memberships with explicit RLS and column grants. The initialization RPC has no user-ID input, uses invoker rights, and preserves prior edits on retries. No security-definer code or signup trigger is needed.
+- Do not backfill existing users or change the accepted APK during this database-only card. The future authenticated data repository will invoke the RPC and persist the returned IDs; local persistence comes next in F05.
+- Use a checksum-verified workspace-local CLI to create the migration, the hosted migration tool to apply DDL atomically, and align the local filename to hosted version 20261206124859. Local and hosted normalized SQL digests match (`a3eb79e9a387d72e1c3ef34c60273984`). No Docker or paid development branch was required.
+- All 51 role/constraint/RLS assertions passed with rollback-only fixtures, plus four anonymous Data API checks. Auth user count remains 2 and all new tables are empty after cleanup.
+- Database security/performance advisors are clear. The pre-existing Auth leaked-password protection warning is documented for production hardening; no paid plan or Auth policy changes were made.
+
+## Toolchain references
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
 - [Compose December 2025 stable BOM](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)

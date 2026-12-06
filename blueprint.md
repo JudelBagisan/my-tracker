@@ -319,8 +319,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F03 — Authentication
 
-- Status: awaiting_device_check
-- Implemented: Supabase registration/sign-in, PKCE confirmation/recovery links, encrypted Android Keystore session/verifier storage, restoration, error states, and logout. Build and JVM checks are recorded in docs/progress.md. Live email/phone acceptance remains pending.
+- Status: done
+- Acceptance: user reports completing the phone checks successfully on build 3. This is user-reported acceptance, not agent-observed device testing. Automated build, lint, signing, and 9 JVM tests also passed.
 - Depends on: F02; hosted development Supabase access.
 - Scope: registration, verification, login, session restoration, password recovery/deep links, and logout interface. Complete the recovery delivery configuration needed for test accounts.
 - Acceptance: verified test account can log in, restart the app, recover access, and log out; invalid/expired links and network errors are clear.
@@ -328,7 +328,9 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F04 — Personal collection database foundation
 
-- Status: pending
+- Status: done
+- Implemented: hosted migration `20261206124859_personal_collection_foundation`, profiles, typed collections, owner memberships, restricted grants/RLS, and invoker-only idempotent setup RPC. All 51 rollback-only database checks and four anonymous Data API checks passed. See docs/database-foundation.md.
+- Delivery: database-only; APK build 3 is unchanged. The setup RPC is ready for the future authenticated data repository, and is not called by build 3. No existing accounts were backfilled or modified.
 - Depends on: F03.
 - Scope: profiles, typed collections, initial membership model, safe/idempotent personal-book and calendar initialization, RLS, grants, and migrations. Only owner access is enabled initially.
 - Acceptance: two test users cannot read or modify each other's collections; repeat initialization creates no duplicates; ownership cannot be reassigned by a client.

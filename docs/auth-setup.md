@@ -2,6 +2,8 @@
 
 F03 uses Supabase email/password authentication. It stops at the authenticated navigation shell. No application tables, profiles, expenses, or sharing permissions are created by this feature.
 
+Status: the user accepted build 3's phone checks on December 6, 2026. The sequence below is retained for regression testing. F04 subsequently added the separate database foundation documented in `database-foundation.md`.
+
 ## Project configuration
 
 The selected project is **My-Tracker** (`iuurlfqnqplygdalpgpa`). A read-only request to its Auth settings endpoint on December 6, 2026 returned HTTP 200, email enabled, registration enabled, and email auto-confirm disabled.

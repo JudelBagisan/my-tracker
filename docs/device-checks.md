@@ -31,17 +31,17 @@ The source compiles and passes lint. The user reports that the shell works; deta
 
 ## F03 authentication
 
-Supabase Auth settings were checked read-only: email sign-up enabled and confirmation required. The user reports saving both callback URLs and will use their Supabase account email for testing. The following runtime checks are still pending; follow [auth setup](auth-setup.md) for the sequence.
+Accepted by the user on December 6, 2026: “im done checking it works perfectly”. This closes F03's requested phone sequence as user-reported acceptance. No screenshots, logs, or agent-observed runtime test were supplied. The table below preserves the requested checklist; individual case-by-case observations were not supplied separately.
 
 | Check | Build/run | Result |
 |---|---|---|
-| Build 3 updates build 2 without uninstalling | 3 | Pending phone test |
-| Registration sends confirmation email; same-phone link opens the shell | 3 | Pending phone test |
-| Invalid password stays outside the shell with an actionable error | 3 | Pending phone test |
-| Force-close/reopen restores the session via Android Keystore | 3 | Pending phone test |
-| Password reset email opens the new-password screen on cold/warm launch | 3 | Pending phone test |
-| Recovery screen survives process restart until password is changed | 3 | Pending phone test |
-| New password works after logout; old password fails | 3 | Pending phone test |
-| Used/expired links show an error and do not replace a valid session | 3 | Pending phone test |
-| Network failure is clear; offline logout clears local access | 3 | Pending phone test |
-| Account screens remain usable with rotation, large text, keyboard and TalkBack | 3 | Pending phone test |
+| Build 3 updates build 2 without uninstalling | 3 | Covered by overall user acceptance; no separate result |
+| Registration sends confirmation email; same-phone link opens the shell | 3 | Covered by overall user acceptance; no separate result |
+| Invalid password stays outside the shell with an actionable error | 3 | Covered by overall user acceptance; no separate result |
+| Force-close/reopen restores the session via Android Keystore | 3 | Covered by overall user acceptance; no separate result |
+| Password reset email opens the new-password screen on cold/warm launch | 3 | Covered by overall user acceptance; no separate result |
+| Recovery screen survives process restart until password is changed | 3 | Covered by overall user acceptance; no separate result |
+| New password works after logout; old password fails | 3 | Covered by overall user acceptance; no separate result |
+| Used/expired links show an error and do not replace a valid session | 3 | Covered by overall user acceptance; no separate result |
+| Network failure is clear; offline logout clears local access | 3 | Covered by overall user acceptance; no separate result |
+| Account screens remain usable with rotation, large text, keyboard and TalkBack | 3 | Overall acceptance; detailed accessibility audit still unreported |

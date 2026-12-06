@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
 
-Current scope: **F03 authentication**. The user reports the basic install/update and shell work on the Redmi 10C. Registration, email verification links, sign-in, secure session restoration, password recovery, and logout now gate the shell. Authentication device checks are pending. Expenses, scheduling, and sharing remain clearly labeled as coming soon.
+Current milestone: **F04 personal database foundation complete**. The user accepted build 3's authentication phone checks. Supabase now has owner-isolated profiles, personal expense books/calendars, memberships, and an idempotent initialization RPC. This milestone changes the database only; build 3 remains the current APK and does not yet call that RPC. Expenses, scheduling, and sharing remain clearly labeled as coming soon.
 
 ## Build and test
 
@@ -27,4 +27,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Complete F03's phone acceptance before starting F04's personal collection database. JVM tests cover auth validation, callback rejection, concurrency, error states, recovery gating, and logout. Device checks remain necessary for Android Keystore, email links, and process restoration.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Next is **F05: Room persistence, account isolation, outbox foundation, and preferences**. The [database foundation](docs/database-foundation.md) documents its migration, API contract, 51 database assertions, anonymous API checks, and remaining Auth advisory.

@@ -2,46 +2,50 @@
 
 Updated: December 6, 2026 (Asia/Manila).
 
-Feature status: **F01 done via the user-approved local-build alternative; F02 detailed accessibility checks outstanding; F03 awaiting_device_check.** F04 and later remain pending. The user reported the basic install/update/shell work and explicitly requested continuing development.
+**F03 accepted by the user; F04 complete. Next: F05 local persistence and account isolation.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
 
-## Delivered in F03
+## Current app
 
-- Registration, confirmation links, email/password sign-in, session restoration, password recovery/new-password screens, and Settings logout.
-- The shell is gated by authentication. Expense entry, calendar data, graphs, and sharing are still coming-soon features.
-- Supabase project My-Tracker (`iuurlfqnqplygdalpgpa`) is configured using the supplied publishable key, stored in ignored local properties. A read-only Auth settings request returned HTTP 200: email/sign-up enabled, email confirmation required.
-- User reports both development redirect URLs saved and will test with their Supabase account email. Live delivery and link behavior have not been verified.
-- Android Keystore AES-GCM session/verifier persistence; no passwords in saved UI state; SDK logging disabled; backups and device transfer excluded.
-- PKCE callback validation, saved recovery gate, lifecycle-aware state collection, duplicate-tap protection, queued email intents, cancellation handling, and local logout even if server revocation fails.
-- Public Supabase build settings are configured as GitHub repository variables. Signing credentials remain in the existing encrypted Actions secrets. No cloud run was triggered.
-- Skills applied: local kotlin-patterns, kotlin-coroutines-flows, and supabase. No schema work in this card.
+- Latest distributed APK: `dist/my-tracker-dev-3.apk`, version `0.1.3-dev`, code 3, package `com.mytracker.app.dev`, min API 26 / target 36.
+- User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
+- Build 3 includes registration, login, PKCE email confirmation/password recovery, encrypted sessions, and logout. Its final build passed lint (zero errors; 12 version advisories), 9 JVM tests, assembly, and v2 signature verification.
+- The shell still labels expense entry, calendar records, insights and sharing as coming soon.
+- F04 is database-only: no new APK and no change to the accepted authentication code. Build 3 does not call the new setup RPC yet.
 
-## Verification
+## F04 delivered and deployed
 
-- Final local build: **BUILD SUCCESSFUL in 1m 57s**. Log: `.tools/local-build-auth-final.log` (ignored).
-- `lintDebug`: zero errors; 12 dependency/toolchain-version advisories. Compatible pinned versions retained. Intent-filter warnings resolved; SharedPreferences KTX suggestion intentionally suppressed because durability checks need the Boolean commit result.
-- `testDebugUnitTest`: **9 tests, 0 failures, 0 errors** (3 contract tests, 6 ViewModel tests). These exercise actual validation/state behavior with a fake repository, not live Supabase or Android Keystore.
-- `assembleDebug` and APK v2 signature verification passed. APK metadata independently checked with aapt2.
-- Package `com.mytracker.app.dev`, version `0.1.3-dev`, version code **3**, min API 26, target API 36.
-- Same signer as builds 1/2: SHA-256 `780215032ee21d8e3711de9505eee134260f5a9e72bc50a715179cc48108c216`.
-- APK SHA-256: `f864f1811c2fa2de3eee541bd6c02c71a0bdf3d60cb3194dd4997cc802173b79`.
-- No agent-observed phone runtime or live email/password-recovery acceptance is claimed.
+- Hosted development project: My-Tracker (`iuurlfqnqplygdalpgpa`). Public tables/migration history were empty before this change.
+- Applied `supabase/migrations/20261206124859_personal_collection_foundation.sql` through the hosted migration tool. Local filename matches hosted history; normalized SQL MD5 matches on both sides: `a3eb79e9a387d72e1c3ef34c60273984`.
+- Tables: `profiles`, `collections`, `memberships`; owner-only RLS, narrow column grants, immutable ownership/type, server-assigned update revisions, valid timezones, indexed foreign keys.
+- `initialize_personal_collections()` is a security-invoker RPC that atomically creates/repairs one personal expense book/calendar and their owner memberships. It derives the user from the JWT, takes no user ID, and preserves identifiers/edits on retry.
+- Private trigger helpers have fixed search paths and revoked client execution. No security-definer function, application-data schema, sharing policy or signup trigger was added.
+- Existing user accounts were not backfilled or modified. The future authenticated data repository must call the RPC and persist returned IDs; F05 prepares account-isolated local storage first.
+- Skills applied: `.agents/skills/supabase` and `.agents/skills/supabase-postgres-best-practices`.
 
-## Deliverables and next action
+## F04 verification
 
-- `dist/my-tracker-dev-3.apk` and `.sha256`: install over build 2 without uninstalling.
-- `docs/auth-setup.md`: project configuration, implementation limits, and step-by-step phone acceptance.
-- `docs/device-checks.md`: record confirmation, login, process restart, recovery, logout, invalid links, offline errors, and accessibility results.
-- `app/build/reports/tests/testDebugUnitTest/index.html` and `app/build/reports/lint-results-debug.html`: local reports.
+- `supabase/tests/personal_collection_foundation.sql`: **51 assertions passed** under actual authenticated/anonymous database roles with two generated JWT subjects. Full transaction rolled back.
+- Covers both directions of user isolation, foreign writes, membership/ownership escalation, server-field tampering, validation, idempotency, missing subject and anonymous denial, and invoker/RLS configuration.
+- `node scripts/check-database-api.mjs`: **4 checks passed** against the real Data API; anonymous table/RPC access returned HTTP 401 and SQLSTATE 42501.
+- Post-test counts: original Auth users **2**; profiles **0**, collections **0**, memberships **0**. All test fixtures are gone.
+- Performance advisor: no findings. Security advisor: no schema/RLS findings; one existing Auth warning for disabled leaked-password protection. Its remediation link and plan limitation are in `docs/database-foundation.md`. No plan upgrade was authorized or made.
+- No authenticated HTTP integration, concurrent-request stress test, or new Android runtime test is claimed for this database-only feature. Existing Android code was unchanged, so Gradle was not rerun.
 
-Have the user run the F03 phone sequence with their Supabase account email. Use their own password and do not ask them to share it. The built-in email service has limited recipients/rate limits; custom SMTP is needed before broader testing. Keep verification enabled. If an auth error is reported, apply the Supabase skill's monitoring/debugging documentation requirement before diagnosis.
+## Next feature: F05
 
-Do not mark F03 done until its live phone/email acceptance passes. Next feature is F04: personal collection database foundation, migrations, grants, and owner-only RLS. Load both Supabase and Postgres skills before that schema work. Next distributed local build number must be **4 or greater**.
+Read the F05 card in `blueprint.md` and apply the Kotlin/Flow skills plus any relevant database skills. Implement Room, account-scoped repositories, a durable outbox foundation, DataStore preferences, and logout cleanup hooks. Verify restart persistence, account switching isolation, and atomic record/outbox changes. Stop before background network synchronization and expense-entry UI.
 
-## Development environment and access
+Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-- Workspace-local Java 17.0.17+10, Android SDK API 36/build-tools 35.0.0, Gradle 8.13 cache in ignored `.tools/`. No Android Studio or emulator.
-- Build with `scripts/build-local.ps1 -BuildNumber <next number>`; requires configured Supabase local properties/environment and the existing ignored signing identity. See `docs/local-build.md`.
-- Source repository `https://github.com/JudelBagisan/my-tracker` is public by explicit user choice. Never commit `.signing/`, `.tools/`, local properties, credentials, or generated APKs.
-- Portable CLI `.tools/gh/bin/gh.exe`; `GH_CONFIG_DIR` must point to `.tools/github-config`, authenticated as JudelBagisan. Old global Git credentials belong to another account: use command-scoped auth and do not replace them or log tokens.
-- Git may need command-scoped `-c safe.directory='D:/COMMI/App Development'` due to ownership differences.
-- Cloud runs 46428266499 and 46429657919 failed before job steps due to GitHub billing. Do not retry until the condition changes. Future cloud version codes must exceed the installed local version.
+The next distributed Android build number must be **4 or greater**, using the existing signing identity. User accepted build 3; do not require another F03 sign-off before F05.
+
+## Environment and access
+
+- Workspace `D:/COMMI/App Development`; source repo `https://github.com/JudelBagisan/my-tracker` is public by explicit user choice.
+- Java 17.0.17+10, Android API 36/build-tools 35.0.0, Gradle 8.13 cache, and checksum-verified Supabase CLI 3.5.0 are workspace-local under ignored `.tools/`. No Android Studio, emulator, Docker, or VM.
+- Generate new migration filenames with the CLI after checking command help. Hosted migration tool applies DDL; align local files to the returned history version. Never edit applied migration semantics or reset the hosted project.
+- Local APK command: `scripts/build-local.ps1 -BuildNumber <next number>`. Ignored `supabase.local.properties` supplies public settings; `.signing/` holds the existing development identity. Public build settings are GitHub variables and signing credentials are GitHub secrets.
+- GitHub CLI `.tools/gh/bin/gh.exe`, project-specific `GH_CONFIG_DIR=.tools/github-config`, authenticated as JudelBagisan. Old global Git credentials belong to another account; use command-scoped auth without logging tokens or replacing global credentials.
+- Git needs `-c safe.directory='D:/COMMI/App Development'` because of ownership differences.
+- Cloud runs were blocked by GitHub billing. Do not retry without changed circumstances. No Actions run was started for F04.
+- Never commit `.tools/`, `.signing/`, local properties, CLI temp files, credentials, or APKs.

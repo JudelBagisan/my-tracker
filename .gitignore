@@ -8,6 +8,8 @@ supabase.local.properties
 .DS_Store
 .signing/
 .tools/
+supabase/.temp/
+supabase/.branches/
 dist/
 *.jks
 *.keystore
