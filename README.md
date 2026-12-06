@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
 
-Current scope: **F01 build foundation and F02 theme/navigation**. Local compilation, Android lint, and APK signature verification passed on December 6, 2026. Phone verification is pending. The shell includes Home, Expenses, Calendar, Insights, Shared, and Settings. Feature destinations are explicitly labeled as coming soon; expense entry, authentication, and scheduling are not implemented.
+Current scope: **F03 authentication**. The user reports the basic install/update and shell work on the Redmi 10C. Registration, email verification links, sign-in, secure session restoration, password recovery, and logout now gate the shell. Authentication device checks are pending. Expenses, scheduling, and sharing remain clearly labeled as coming soon.
 
 ## Build and test
 
@@ -18,11 +18,13 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 1
+.\scripts\build-local.ps1 -BuildNumber 3
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
 
+Copy `supabase.local.properties.example` to ignored `supabase.local.properties` and configure the project URL/publishable key before building. See [authentication setup and phone checks](docs/auth-setup.md). Only a publishable key belongs in this app; never use a service-role or secret key.
+
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Finish F01/F02 cloud and device checks before F03. The current shell contains no business logic and no unit tests; the test task becomes meaningful as testable features are added.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Complete F03's phone acceptance before starting F04's personal collection database. JVM tests cover auth validation, callback rejection, concurrency, error states, recovery gating, and logout. Device checks remain necessary for Android Keystore, email links, and process restoration.

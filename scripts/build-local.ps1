@@ -27,6 +27,7 @@ $buildEnvironment = @{
     TEST_KEYSTORE_FILE = $keystorePath
     TEST_KEYSTORE_PASSWORD = ([IO.File]::ReadAllText($passwordPath).Trim())
     BUILD_NUMBER = $BuildNumber.ToString()
+    REQUIRE_AUTH_CONFIG = 'true'
 }
 $previousEnvironment = @{}
 foreach ($name in $buildEnvironment.Keys) {

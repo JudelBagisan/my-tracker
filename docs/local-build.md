@@ -27,7 +27,7 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 1
+.\scripts\build-local.ps1 -BuildNumber 3
 ```
 
 Use an integer greater than the last installed build number for each phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
@@ -41,7 +41,9 @@ The script:
 5. Copies the APK and SHA-256 checksum to ignored `dist/`.
 6. Restores the original process environment.
 
-There are no business-logic unit tests in the current app shell; Gradle may report `testDebugUnitTest` as `NO-SOURCE`. This is not a substitute for device checks.
+Configure `supabase.local.properties` as described in [auth setup](auth-setup.md). The script requires account configuration for installable builds. Environment variables override the ignored properties file.
+
+The authentication feature has JVM unit tests. These complement, rather than replace, device checks for secure storage and email links.
 
 ## Install and verify
 

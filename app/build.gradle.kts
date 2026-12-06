@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,6 +16,26 @@ require(testKeystorePath.isNullOrBlank() == testKeystorePassword.isNullOrBlank()
 val buildNumber = providers.environmentVariable("BUILD_NUMBER").orElse("1").get().toInt()
 require(buildNumber in 1..2_100_000_000) { "BUILD_NUMBER must be a positive Android version code." }
 
+val supabaseProperties = Properties().apply {
+    val config = rootProject.file("supabase.local.properties")
+    if (config.exists()) config.inputStream().use { load(it) }
+}
+fun publicConfig(name: String): String = providers.environmentVariable(name)
+    .orNull ?: supabaseProperties.getProperty(name, "")
+val supabaseUrl = publicConfig("SUPABASE_URL")
+val supabaseKey = publicConfig("SUPABASE_PUBLISHABLE_KEY")
+if (providers.environmentVariable("REQUIRE_AUTH_CONFIG").orNull == "true") {
+    require(supabaseUrl.isNotBlank() && supabaseKey.isNotBlank()) {
+        "Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY before making an installable APK."
+    }
+}
+require(supabaseUrl.isBlank() || supabaseUrl.matches(Regex("https://[a-z0-9-]+\\.supabase\\.co"))) {
+    "SUPABASE_URL must be an HTTPS hosted Supabase project URL."
+}
+require(supabaseKey.isBlank() || supabaseKey.matches(Regex("sb_publishable_[A-Za-z0-9_-]+"))) {
+    "Only a publishable key is allowed in the Android app."
+}
+
 android {
     namespace = "com.mytracker.app"
     compileSdk = 36
@@ -25,6 +47,8 @@ android {
         targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabaseKey\"")
     }
 
     signingConfigs {
@@ -79,4 +103,11 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.supabase.auth)
+    implementation(libs.ktor.client.okhttp)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

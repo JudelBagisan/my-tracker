@@ -54,7 +54,18 @@
 - The JVM test task reports `NO-SOURCE`: there are no business-logic unit tests in the shell yet. No runtime/device testing is implied by build success.
 - Build 1 uses `com.mytracker.app.dev`, version code 1, min SDK 26, target SDK 36. A second build is prepared for the required install-over-existing update test.
 
-## Toolchain sources
+## F03 authentication — December 6, 2026
+
+- User reports the basic installation/update and shell work, then explicitly requested continuing. F01 accepts the chosen local-build alternative; detailed F02 accessibility checks remain tracked.
+- Applied the local `kotlin-patterns`, `kotlin-coroutines-flows`, and `supabase` skills. Selected F03 only; application data and RLS schema work remain F04.
+- User connected Supabase and supplied the My-Tracker project URL and publishable key. Read-only Auth settings return HTTP 200, email enabled, registration enabled, and confirmation required.
+- User reports both development redirect URLs are saved and will test using their Supabase team-member email. Delivery/confirmation/recovery still require phone acceptance; custom SMTP is needed before testing with arbitrary recipients.
+- Pin Supabase Kotlin 3.2.6 and its compatible Ktor/coroutines versions. Current Supabase v4 alpha introduces a namespace migration; avoid combining that migration with this feature.
+- Implement PKCE links bound to the requesting phone, encrypted Android Keystore session/verifier storage, lifecycle-aware Flow collection, serialized operations, and local logout cleanup. Disable SDK logs and never persist passwords in saved UI state.
+- Public build configuration is supplied from ignored local properties or environment variables. Reject privileged/legacy keys in the Android build. CI reads publishable settings from repository variables; signing credentials remain secrets.
+- Tests cover input validation, malicious/ambiguous callback rejection, duplicate taps, queued links, recovery gating, cancellation, offline logout messaging, and registration notices. They do not establish live email delivery or Android Keystore behavior.
+
+## Toolchain source links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
 - [Compose December 2025 stable BOM](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)

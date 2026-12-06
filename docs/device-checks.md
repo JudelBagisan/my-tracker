@@ -2,19 +2,19 @@
 
 Device: Redmi 10C · Android 13 (confirmed by user).
 
-Local builds 1 (`0.1.1-dev`) and 2 (`0.1.2-dev`) passed compilation, lint, and signature verification on December 6, 2026. APKs are in `dist/my-tracker-dev-1.apk` and `dist/my-tracker-dev-2.apk`, signed by the same certificate. Install build 1 first, then install build 2 without uninstalling. No phone was connected during the build, so installation and runtime behavior remain unverified.
+Local builds 1 (`0.1.1-dev`) and 2 (`0.1.2-dev`) passed compilation, lint, and signature verification on December 6, 2026. The user replied “Yes it work” to the install/update test and asked to continue. This records a user-reported basic install/update/shell pass, not agent-observed testing of every item below.
 
 | Check | Build/run | Result |
 |---|---|---|
-| First install and launch | Pending | Not tested |
+| First install and launch | Builds 1/2 | User reports working |
 | Relaunch | Pending | Not tested |
 | Rotation and larger text | Pending | Not tested |
-| Second build updates without uninstall | Pending | Not tested |
+| Second build updates without uninstall | Builds 1/2 | User reports working in response to the update check |
 | Displayed version changes after update | Pending | Not tested |
 
 ## F02 theme and navigation
 
-The source compiles and passes lint; none of these checks has been executed on a device.
+The source compiles and passes lint. The user reports that the shell works; detailed individual results remain unreported.
 
 | Check | Build/run | Result |
 |---|---|---|
@@ -28,3 +28,20 @@ The source compiles and passes lint; none of these checks has been executed on a
 | TalkBack announces tab names, selected state, settings, and back controls | Pending | Not tested |
 | Light app surfaces and system-bar icons remain readable with system dark mode on | Pending | Not tested |
 | Placeholder screens make no false claims of saved data or working entry forms | Pending | Not tested |
+
+## F03 authentication
+
+Supabase Auth settings were checked read-only: email sign-up enabled and confirmation required. The user reports saving both callback URLs and will use their Supabase account email for testing. The following runtime checks are still pending; follow [auth setup](auth-setup.md) for the sequence.
+
+| Check | Build/run | Result |
+|---|---|---|
+| Build 3 updates build 2 without uninstalling | 3 | Pending phone test |
+| Registration sends confirmation email; same-phone link opens the shell | 3 | Pending phone test |
+| Invalid password stays outside the shell with an actionable error | 3 | Pending phone test |
+| Force-close/reopen restores the session via Android Keystore | 3 | Pending phone test |
+| Password reset email opens the new-password screen on cold/warm launch | 3 | Pending phone test |
+| Recovery screen survives process restart until password is changed | 3 | Pending phone test |
+| New password works after logout; old password fails | 3 | Pending phone test |
+| Used/expired links show an error and do not replace a valid session | 3 | Pending phone test |
+| Network failure is clear; offline logout clears local access | 3 | Pending phone test |
+| Account screens remain usable with rotation, large text, keyboard and TalkBack | 3 | Pending phone test |

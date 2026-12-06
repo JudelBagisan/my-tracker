@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -36,9 +37,17 @@ fun FeaturePlaceholder(destination: AppDestination, modifier: Modifier = Modifie
 }
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(accountEmail: String, authMessage: String?, signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TrackerSpacing.large)) {
         TrackerHeading(stringResource(R.string.settings_heading))
+        TrackerCard {
+            Text("Your account", style = MaterialTheme.typography.titleLarge)
+            Text(accountEmail)
+            authMessage?.let { Text(it) }
+            OutlinedButton(onClick = onSignOut, enabled = !signingOut) {
+                Text(if (signingOut) "Signing out…" else "Sign out")
+            }
+        }
         TrackerCard {
             Text(stringResource(R.string.settings_preferences_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.settings_preferences_description), style = MaterialTheme.typography.bodyLarge)

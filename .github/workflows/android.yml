@@ -30,6 +30,9 @@ jobs:
     timeout-minutes: 25
     env:
       BUILD_NUMBER: ${{ github.run_number }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      REQUIRE_AUTH_CONFIG: ${{ github.event_name == 'workflow_dispatch' && inputs.installable && 'true' || 'false' }}
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

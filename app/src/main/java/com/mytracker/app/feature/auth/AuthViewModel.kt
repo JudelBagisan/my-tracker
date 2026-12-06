@@ -1,0 +1,125 @@
+package com.mytracker.app.feature.auth
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class AuthUiState(
+    val session: AuthSession = AuthSession(),
+    val page: AuthPage = AuthPage.SignIn,
+    val busy: Boolean = true,
+    val processingLink: Boolean = false,
+    val message: String? = null,
+    val isError: Boolean = false,
+)
+
+class AuthViewModel(repositoryFactory: (CoroutineScope) -> AuthRepository) : ViewModel() {
+    private val repository = repositoryFactory(viewModelScope)
+    private val mutableState = MutableStateFlow(AuthUiState())
+    val state = mutableState.asStateFlow()
+    private val operations = Mutex()
+    private var pendingOperations = 0
+    private var pendingLinks = 0
+
+    init {
+        viewModelScope.launch {
+            repository.session.collect { session ->
+                mutableState.update {
+                    it.copy(session = session, page = when {
+                        session.needsNewPassword -> AuthPage.NewPassword
+                        it.page == AuthPage.NewPassword -> AuthPage.SignIn
+                        else -> it.page
+                    })
+                }
+            }
+        }
+        perform { repository.restore() }
+    }
+
+    fun navigate(page: AuthPage) {
+        if (state.value.busy || state.value.session.needsNewPassword || page == AuthPage.NewPassword) return
+        mutableState.update { it.copy(page = page, message = null, isError = false) }
+    }
+
+    fun submit(email: String, password: String, confirmation: String) {
+        if (state.value.busy) return
+        val page = state.value.page
+        val error = validateAuthInput(page, email, password, confirmation)
+        if (error != null) {
+            mutableState.update { it.copy(message = error, isError = true) }
+            return
+        }
+        perform {
+            when (page) {
+                AuthPage.SignIn -> repository.signIn(email.trim(), password)
+                AuthPage.Register -> {
+                    repository.register(email.trim(), password)
+                    message("Check your email for a confirmation link. Open the newest link on this phone. If you already have an account, sign in or reset your password.")
+                }
+                AuthPage.ForgotPassword -> {
+                    repository.recover(email.trim())
+                    message("If an account exists for this email, you will receive a reset link. Open the newest link on this phone.")
+                }
+                AuthPage.NewPassword -> {
+                    repository.updatePassword(password)
+                    message("Your password has been updated.")
+                }
+            }
+        }
+    }
+
+    fun acceptLink(link: String) {
+        // Queue behind restoration/requests; a warm-start email intent must not be dropped.
+        perform(isLink = true) { repository.acceptLink(link) }
+    }
+
+    fun signOut() {
+        if (state.value.busy) return
+        perform {
+            val revoked = repository.signOut()
+            mutableState.update { it.copy(page = AuthPage.SignIn) }
+            message(if (revoked) "You are signed out." else
+                "Signed out on this phone. The server could not be reached to revoke the session.")
+        }
+    }
+
+    private fun message(value: String) {
+        mutableState.update { it.copy(message = value, isError = false) }
+    }
+
+    private fun perform(isLink: Boolean = false, block: suspend () -> Unit) {
+        // Set synchronously to stop duplicate taps before the coroutine starts.
+        pendingOperations++
+        if (isLink) pendingLinks++
+        mutableState.update { it.copy(busy = true, processingLink = it.processingLink || isLink) }
+        viewModelScope.launch {
+            operations.withLock {
+                mutableState.update { it.copy(busy = true, message = null, isError = false) }
+                try {
+                    block()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    mutableState.update { it.copy(message = friendlyError(error).userMessage, isError = true) }
+                } finally {
+                    pendingOperations--
+                    if (isLink) pendingLinks--
+                    mutableState.update { it.copy(busy = pendingOperations > 0, processingLink = pendingLinks > 0) }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        // A bounded resource cleanup must outlive cancellation of the UI scope.
+        viewModelScope.launch(NonCancellable) { repository.close() }
+    }
+}

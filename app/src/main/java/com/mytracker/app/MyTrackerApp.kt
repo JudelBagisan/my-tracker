@@ -50,7 +50,7 @@ import com.mytracker.app.feature.shell.SettingsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyTrackerApp() {
+fun MyTrackerApp(accountEmail: String, authMessage: String?, signingOut: Boolean, onSignOut: () -> Unit) {
     var destinationName by rememberSaveable { mutableStateOf(AppDestination.Home.name) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sectionPickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -134,7 +134,7 @@ fun MyTrackerApp() {
                     .verticalScroll(rememberScrollState())
                     .padding(TrackerSpacing.large)
                 when {
-                    settingsOpen -> SettingsScreen(contentModifier)
+                    settingsOpen -> SettingsScreen(accountEmail, authMessage, signingOut, onSignOut, contentModifier)
                     destination == AppDestination.Home -> HomeScreen(
                         modifier = contentModifier,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },

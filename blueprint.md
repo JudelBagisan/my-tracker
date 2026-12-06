@@ -302,24 +302,25 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F01 — Reproducible cloud APK build
 
-- Status: awaiting_device_check
-- Build environment: user authorized workspace-local command-line builds after GitHub billing blocked cloud execution. Local build and signature verification now pass; cloud execution remains unverified.
+- Status: done (user-approved local-build alternative)
+- Build environment: local command-line builds replace cloud execution at the user's request. Builds 1 and 2 compile and verify with the same signer; the user reports installation/update work. Cloud execution remains blocked by GitHub billing and is deferred.
 - Depends on: none.
 - Scope: minimal Kotlin/Compose app, pinned toolchain, Gradle Wrapper, private-source workflow as appropriate, CI checks, downloadable APK, stable signing setup.
-- Acceptance: successful cloud build; APK installs and launches on the user's Android phone; a second build updates that installation.
+- Acceptance: reproducible local build, installation/launch, and update over the existing app. Cloud execution is a separate deferred environment check.
 - Stop: working build foundation. No authentication or feature screens.
 
 ### F02 — Theme and navigation shell
 
 - Status: awaiting_device_check
-- Depends on: F01 for completion. Independent UI source preparation has proceeded; this does not waive F01 build/device acceptance. GitHub access is now configured, but the account billing lock prevents builds.
+- Depends on: F01. User reports the shell works and explicitly requested continuing development. Detailed rotation, large-text, and TalkBack checks remain in docs/device-checks.md; F03 implementation proceeds under that instruction.
 - Scope: design tokens, reusable buttons/cards/fields, five destinations, settings entry, placeholder states.
 - Acceptance: navigation works on the phone; large text remains usable; green/white styling and touch targets are reviewed.
 - Stop: UI shell. No database integration or fabricated working features.
 
 ### F03 — Authentication
 
-- Status: pending
+- Status: awaiting_device_check
+- Implemented: Supabase registration/sign-in, PKCE confirmation/recovery links, encrypted Android Keystore session/verifier storage, restoration, error states, and logout. Build and JVM checks are recorded in docs/progress.md. Live email/phone acceptance remains pending.
 - Depends on: F02; hosted development Supabase access.
 - Scope: registration, verification, login, session restoration, password recovery/deep links, and logout interface. Complete the recovery delivery configuration needed for test accounts.
 - Acceptance: verified test account can log in, restart the app, recover access, and log out; invalid/expired links and network errors are clear.

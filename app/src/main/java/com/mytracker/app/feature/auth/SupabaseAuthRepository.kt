@@ -1,0 +1,183 @@
+package com.mytracker.app.feature.auth
+
+import com.mytracker.app.BuildConfig
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.FlowType
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.logging.LogLevel
+import io.ktor.client.engine.okhttp.OkHttp
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SupabaseAuthRepository(
+    private val store: EncryptedAuthStore,
+    private val scope: CoroutineScope,
+) : AuthRepository {
+    private val client = if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
+        createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
+            defaultLogLevel = LogLevel.NONE
+            httpEngine = OkHttp.create {
+                config { callTimeout(30, java.util.concurrent.TimeUnit.SECONDS) }
+            }
+            install(Auth) {
+                flowType = FlowType.PKCE
+                sessionManager = store
+                codeVerifierCache = store
+                autoLoadFromStorage = false
+            }
+        }
+    } else null
+    private val mutableSession = MutableStateFlow(AuthSession())
+    override val session = mutableSession.asStateFlow()
+    private var observer: Job? = null
+    private var recoveryUser: String? = null
+    private val auth get() = client?.auth ?: throw AuthProblem(
+        "Account setup is missing from this build. Install a configured My Tracker build.",
+    )
+
+    override suspend fun restore() {
+        try {
+            auth.awaitInitialization()
+            recoveryUser = store.read("recovery_user")
+            observeSession()
+            auth.loadFromStorage()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            mutableSession.value = AuthSession(loading = false)
+            throw friendlyError(error)
+        }
+    }
+
+    private fun observeSession() {
+        if (observer != null) return
+        observer = scope.launch {
+            auth.sessionStatus.collect { status ->
+                mutableSession.value = when (status) {
+                    SessionStatus.Initializing -> AuthSession()
+                    is SessionStatus.NotAuthenticated -> AuthSession(loading = false)
+                    is SessionStatus.Authenticated -> AuthSession(
+                        loading = false,
+                        userId = status.session.user?.id,
+                        email = status.session.user?.email,
+                        needsNewPassword = recoveryUser != null && recoveryUser == status.session.user?.id,
+                    )
+                    is SessionStatus.RefreshFailure -> mutableSession.value.copy(loading = false, refreshFailed = true)
+                }
+            }
+        }
+    }
+
+    override suspend fun signIn(email: String, password: String) = request {
+        clearRecovery()
+        auth.signInWith(Email) { this.email = email; this.password = password }
+    }
+
+    override suspend fun register(email: String, password: String) = request {
+        store.write("pending_path", "/confirm")
+        auth.signUpWith(Email, redirectUrl = redirect("/confirm")) {
+            this.email = email
+            this.password = password
+        }
+        Unit
+    }
+
+    override suspend fun recover(email: String) = request {
+        store.write("pending_path", "/recovery")
+        auth.resetPasswordForEmail(email, redirectUrl = redirect("/recovery"))
+    }
+
+    override suspend fun acceptLink(link: String) = request {
+        val callback = AuthCallback.parse(link, BuildConfig.APPLICATION_ID)
+        if (store.read("pending_path") != callback.path || store.loadCodeVerifier() == null) {
+            throw AuthProblem("Request a fresh email link in this app, then open the newest link on this phone.")
+        }
+        // Exchange first: never trust a URI's claim that it represents a recovery session.
+        val session = auth.exchangeCodeForSession(callback.code, saveSession = false)
+        recoveryUser = if (callback.path == "/recovery") session.user?.id else null
+        store.write("recovery_user", recoveryUser)
+        auth.importSession(session)
+        store.write("pending_path", null)
+    }
+
+    override suspend fun updatePassword(password: String) = request {
+        check(mutableSession.value.needsNewPassword)
+        auth.updateUser { this.password = password }
+        clearRecovery()
+        mutableSession.update { it.copy(needsNewPassword = false) }
+    }
+
+    override suspend fun signOut(): Boolean {
+        var revoked = true
+        try {
+            auth.signOut()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            revoked = false
+        } finally {
+            // Finish local logout even if the screen closes during the network request.
+            withContext(NonCancellable) {
+                auth.clearSession()
+                clearRecovery()
+                store.write("pending_path", null)
+                mutableSession.value = AuthSession(loading = false)
+            }
+        }
+        // Tell the user when logout was local only because server revocation failed.
+        return revoked
+    }
+
+    private suspend fun clearRecovery() {
+        store.write("recovery_user", null)
+        recoveryUser = null
+    }
+
+    override suspend fun close() {
+        observer?.cancel()
+        client?.close()
+    }
+
+    private fun redirect(path: String) = "${BuildConfig.APPLICATION_ID}://auth$path"
+
+    private suspend fun request(block: suspend () -> Unit) {
+        try { block() } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) { throw friendlyError(error) }
+    }
+}
+
+internal fun friendlyError(error: Exception): AuthProblem {
+    if (error is AuthProblem) return error
+    val message = when {
+        error is IOException -> "Could not connect. Check your internet connection and try again."
+        error is AuthRestException -> when (error.error) {
+            "invalid_credentials" -> "Email or password is incorrect."
+            "email_not_confirmed" -> "Verify your email before signing in. Open the newest confirmation email on this phone."
+            "over_email_send_rate_limit", "over_request_rate_limit" -> "Too many requests. Wait a few minutes before trying again."
+            "email_address_not_authorized" -> "Email delivery is restricted for this test project. Use an authorized test email or ask the app owner to configure email delivery."
+            "weak_password" -> "Choose a stronger password with at least 8 characters."
+            "same_password" -> "Choose a different password from your current password."
+            "otp_expired", "flow_state_expired", "flow_state_not_found", "bad_code_verifier" ->
+                "This link has expired or was already used. Request a new link on this phone."
+            "user_already_exists", "email_exists" -> "Unable to create this account. Try signing in or resetting your password."
+            else -> "The account request could not be completed. Try again shortly."
+        }
+        error is RestException && error.statusCode == 429 -> "Too many requests. Please wait before trying again."
+        else -> "The account request could not be completed. Check your connection and try again."
+    }
+    return AuthProblem(message)
+}
