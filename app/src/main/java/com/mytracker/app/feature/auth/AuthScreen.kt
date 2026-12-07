@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,15 +55,37 @@ fun AuthenticatedApp(viewModel: AuthViewModel) {
             }
         }
         state.session.userId != null && !state.session.needsNewPassword -> key(state.session.userId) {
-            MyTrackerApp(
+            if (!state.localData.ready || state.localData.accountId != state.session.userId) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(state.localData.error ?: if (state.signingOut) "Signing out…" else "Opening your local data…")
+                        if (state.localData.error != null) {
+                            Button(onClick = viewModel::retryLocalData, enabled = !state.busy) { Text("Retry") }
+                        } else CircularProgressIndicator()
+                    }
+                }
+            } else MyTrackerApp(
                 accountEmail = state.session.email.orEmpty(),
                 authMessage = if (state.session.refreshFailed)
                     "Your session could not refresh. Connect to the internet to access cloud data." else state.message,
-                signingOut = state.busy,
+                accountBusy = state.busy,
+                signingOut = state.signingOut,
                 onSignOut = viewModel::signOut,
+                startDestination = state.localData.startDestination,
+                pendingCount = state.localData.pendingCount,
+                onStartDestinationChange = viewModel::setStartDestination,
             )
         }
         else -> AuthScreen(state, viewModel::navigate, viewModel::submit, viewModel::signOut)
+    }
+    if (state.logoutPendingCount > 0) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelSignOut,
+            title = { Text("Unsynced changes on this phone") },
+            text = { Text("${state.logoutPendingCount} changes have not reached the cloud. Signing out will delete these local changes. Stay signed in to keep them.") },
+            confirmButton = { TextButton(onClick = viewModel::discardPendingAndSignOut, enabled = !state.busy) { Text("Discard and sign out") } },
+            dismissButton = { TextButton(onClick = viewModel::cancelSignOut, enabled = !state.busy) { Text("Stay signed in") } },
+        )
     }
 }
 

@@ -27,10 +27,10 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 3
+.\scripts\build-local.ps1 -BuildNumber 5
 ```
 
-Use an integer greater than the last installed build number for each phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
+Build 4 is the current verified APK; use 5 or greater for the next phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 
@@ -43,7 +43,7 @@ The script:
 
 Configure `supabase.local.properties` as described in [auth setup](auth-setup.md). The script requires account configuration for installable builds. Environment variables override the ignored properties file.
 
-The authentication feature has JVM unit tests. These complement, rather than replace, device checks for secure storage and email links.
+Authentication has JVM unit tests, and local storage uses host-side Robolectric tests with real Room SQLite files and DataStore. Build 4 passed all 20 tests. These complement device checks for secure storage, email links, preferences and account switching.
 
 ## Install and verify
 

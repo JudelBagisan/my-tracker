@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 val testKeystorePath = providers.environmentVariable("TEST_KEYSTORE_FILE").orNull
@@ -91,6 +92,15 @@ android {
         abortOnError = true
         checkReleaseBuilds = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 
 kotlin {
@@ -110,4 +120,10 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.datastore.preferences)
+    implementation(libs.serialization.json)
+    testImplementation(libs.robolectric)
 }

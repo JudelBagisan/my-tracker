@@ -2,11 +2,14 @@ package com.mytracker.app.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mytracker.app.core.database.LocalDataController
+import com.mytracker.app.core.database.LocalDataState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -19,27 +22,41 @@ data class AuthUiState(
     val processingLink: Boolean = false,
     val message: String? = null,
     val isError: Boolean = false,
+    val localData: LocalDataState = LocalDataState(),
+    val logoutPendingCount: Int = 0,
+    val signingOut: Boolean = false,
 )
 
-class AuthViewModel(repositoryFactory: (CoroutineScope) -> AuthRepository) : ViewModel() {
+class AuthViewModel(
+    localFactory: (CoroutineScope) -> LocalDataController,
+    repositoryFactory: (CoroutineScope) -> AuthRepository,
+) : ViewModel() {
     private val repository = repositoryFactory(viewModelScope)
+    private val localData = localFactory(viewModelScope)
     private val mutableState = MutableStateFlow(AuthUiState())
     val state = mutableState.asStateFlow()
     private val operations = Mutex()
     private var pendingOperations = 0
     private var pendingLinks = 0
+    private var logoutInProgress = false
 
     init {
         viewModelScope.launch {
-            repository.session.collect { session ->
+            repository.session.collectLatest { session ->
                 mutableState.update {
-                    it.copy(session = session, page = when {
+                    it.copy(session = session,
+                        logoutPendingCount = if (it.session.userId == session.userId) it.logoutPendingCount else 0,
+                        page = when {
                         session.needsNewPassword -> AuthPage.NewPassword
                         it.page == AuthPage.NewPassword -> AuthPage.SignIn
                         else -> it.page
                     })
                 }
+                if (!logoutInProgress) localData.switchAccount(session.userId)
             }
+        }
+        viewModelScope.launch {
+            localData.state.collect { data -> mutableState.update { it.copy(localData = data) } }
         }
         perform { repository.restore() }
     }
@@ -81,13 +98,51 @@ class AuthViewModel(repositoryFactory: (CoroutineScope) -> AuthRepository) : Vie
         perform(isLink = true) { repository.acceptLink(link) }
     }
 
-    fun signOut() {
+    fun signOut() = signOutInternal(discardPending = false)
+    fun discardPendingAndSignOut() = signOutInternal(discardPending = true)
+    fun cancelSignOut() { mutableState.update { it.copy(logoutPendingCount = 0) } }
+
+    fun setStartDestination(destination: String) {
+        val accountId = state.value.session.userId ?: return
+        if (state.value.busy) return
+        perform { localData.setStartDestination(accountId, destination) }
+    }
+
+    fun retryLocalData() {
+        if (state.value.busy) return
+        perform { localData.switchAccount(state.value.session.userId) }
+    }
+
+    private fun signOutInternal(discardPending: Boolean) {
         if (state.value.busy) return
         perform {
-            val revoked = repository.signOut()
-            mutableState.update { it.copy(page = AuthPage.SignIn) }
-            message(if (revoked) "You are signed out." else
-                "Signed out on this phone. The server could not be reached to revoke the session.")
+            logoutInProgress = true
+            mutableState.update { it.copy(signingOut = true) }
+            try {
+                val accountId = state.value.session.userId
+                if (accountId != null) {
+                    val pending = try {
+                        localData.prepareLogout(accountId, discardPending)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        throw AuthProblem("Could not clear your local data. You are still signed in. Try again.")
+                    }
+                    if (pending > 0) {
+                        mutableState.update { it.copy(logoutPendingCount = pending) }
+                        return@perform
+                    }
+                }
+                mutableState.update { it.copy(logoutPendingCount = 0) }
+                val revoked = repository.signOut()
+                mutableState.update { it.copy(page = AuthPage.SignIn) }
+                message(if (revoked) "You are signed out." else
+                    "Signed out on this phone. The server could not be reached to revoke the session.")
+            } finally {
+                logoutInProgress = false
+                mutableState.update { it.copy(signingOut = false) }
+                localData.switchAccount(repository.session.value.userId)
+            }
         }
     }
 
@@ -120,6 +175,8 @@ class AuthViewModel(repositoryFactory: (CoroutineScope) -> AuthRepository) : Vie
 
     override fun onCleared() {
         // A bounded resource cleanup must outlive cancellation of the UI scope.
-        viewModelScope.launch(NonCancellable) { repository.close() }
+        viewModelScope.launch(NonCancellable) {
+            try { localData.close() } finally { repository.close() }
+        }
     }
 }

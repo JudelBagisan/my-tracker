@@ -1,6 +1,8 @@
 package com.mytracker.app.feature.auth
 
 import androidx.lifecycle.ViewModelStore
+import com.mytracker.app.core.database.LocalDataController
+import com.mytracker.app.core.database.LocalDataState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +26,63 @@ class AuthViewModelTest {
     @Before fun setup() { Dispatchers.setMain(dispatcher) }
     @After fun cleanup() { models.clear(); Dispatchers.resetMain() }
 
-    private fun model(repo: FakeAuth): AuthViewModel = AuthViewModel { repo }.also { models.put("auth", it) }
+    private fun model(repo: FakeAuth, local: LocalDataController = FakeLocalData()): AuthViewModel =
+        AuthViewModel(localFactory = { local }) { repo }.also { models.put("auth", it) }
+
+    @Test fun pendingChangesRequireExplicitDiscardBeforeAuthLogout() = runTest(dispatcher) {
+        val repo = FakeAuth()
+        val local = FakeLocalData().apply { pending = 2 }
+        val model = model(repo, local)
+        advanceUntilIdle()
+        model.submit("person@example.com", "password", "")
+        advanceUntilIdle()
+        model.signOut()
+        advanceUntilIdle()
+        assertEquals(2, model.state.value.logoutPendingCount)
+        assertEquals(0, repo.signOuts)
+        model.cancelSignOut()
+        assertEquals(0, model.state.value.logoutPendingCount)
+        assertEquals(2, local.pending)
+        model.signOut()
+        advanceUntilIdle()
+        model.discardPendingAndSignOut()
+        advanceUntilIdle()
+        assertEquals(1, repo.signOuts)
+        assertEquals(0, local.pending)
+        assertNull(model.state.value.session.userId)
+    }
+
+    @Test fun authRefreshDuringLogoutDoesNotReopenClearedLocalAccount() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeAuth().apply { signOutGate = gate }
+        val local = FakeLocalData()
+        val model = model(repo, local)
+        advanceUntilIdle()
+        model.submit("person@example.com", "password", "")
+        advanceUntilIdle()
+        model.signOut()
+        runCurrent()
+        repo.session.value = repo.session.value.copy(email = "refreshed@example.com")
+        runCurrent()
+        assertFalse(model.state.value.localData.ready)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(model.state.value.session.userId)
+    }
+
+    @Test fun failedLocalCleanupKeepsSessionAndDoesNotCallServerLogout() = runTest(dispatcher) {
+        val repo = FakeAuth()
+        val local = FakeLocalData().apply { failCleanup = true }
+        val model = model(repo, local)
+        advanceUntilIdle()
+        model.submit("person@example.com", "password", "")
+        advanceUntilIdle()
+        model.signOut()
+        advanceUntilIdle()
+        assertEquals(0, repo.signOuts)
+        assertEquals("user-1", model.state.value.session.userId)
+        assertTrue(model.state.value.message.orEmpty().contains("local data"))
+    }
 
     @Test fun duplicateTapsSendOneRequestAndTrimEmailOnly() = runTest(dispatcher) {
         val repo = FakeAuth()
@@ -112,6 +170,8 @@ class AuthViewModelTest {
         var lastPassword = ""
         var failure: Exception? = null
         var revoked = true
+        var signOuts = 0
+        var signOutGate: CompletableDeferred<Unit>? = null
         override suspend fun restore() { restoreGate?.await(); session.value = AuthSession(loading = false) }
         override suspend fun signIn(email: String, password: String) {
             signIns++; lastEmail = email; lastPassword = password
@@ -125,7 +185,27 @@ class AuthViewModelTest {
             session.value = AuthSession(loading = false, userId = "user-1", needsNewPassword = true)
         }
         override suspend fun updatePassword(password: String) { session.value = session.value.copy(needsNewPassword = false) }
-        override suspend fun signOut(): Boolean { session.value = AuthSession(loading = false); return revoked }
+        override suspend fun signOut(): Boolean {
+            signOuts++; signOutGate?.await()
+            session.value = AuthSession(loading = false)
+            return revoked
+        }
+        override suspend fun close() = Unit
+    }
+
+    private class FakeLocalData : LocalDataController {
+        override val state = MutableStateFlow(LocalDataState())
+        var pending = 0
+        var failCleanup = false
+        override suspend fun switchAccount(accountId: String?) { state.value = LocalDataState(accountId, accountId != null) }
+        override suspend fun setStartDestination(accountId: String, destination: String) = Unit
+        override suspend fun prepareLogout(accountId: String, discardPending: Boolean): Int {
+            if (failCleanup) error("Disk unavailable")
+            if (pending > 0 && !discardPending) return pending
+            pending = 0
+            state.value = LocalDataState()
+            return 0
+        }
         override suspend fun close() = Unit
     }
 }

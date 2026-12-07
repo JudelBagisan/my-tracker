@@ -1,13 +1,13 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: local compilation, lint, and APK signing passed on December 6, 2026. F01/F02 await physical-phone installation, update, and UI checks. See `docs/progress.md`.
+Status: F03 accepted; F04 complete; F05 build 4 passed automated verification on December 7, 2026 and awaits phone checks. F01 uses the approved local-build alternative; detailed F02 accessibility checks remain unreported. See `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
 
 Build a native Android app that helps users record daily expenses, understand spending, schedule activities, receive reminders, and collaborate through shared expense books and calendars.
 
-The app must support offline entry and synchronize when connectivity returns. Development must work without Android Studio, a local emulator, or a local virtual machine. Build APKs in GitHub Actions and test them on a physical Android phone.
+The app must support offline entry and synchronize when connectivity returns. Development must work without Android Studio, a local emulator, or a local virtual machine. Build APKs with the approved local command-line tools while GitHub billing blocks hosted builds, and test them on a physical Android phone.
 
 ### Confirmed decisions
 
@@ -18,7 +18,7 @@ The app must support offline entry and synchronize when connectivity returns. De
 - WorkManager for deferred synchronization.
 - Offline entry, with Room added as the local database.
 - Shared viewing and editing, with explicit access roles.
-- Cloud APK builds and physical Android phone testing.
+- Local command-line APK builds while GitHub billing blocks cloud builds; Redmi 10C / Android 13 for phone testing.
 - Green and white interface, modern layout, and minimal animation.
 
 ### Proposed defaults that can change before the relevant feature
@@ -30,7 +30,7 @@ The app must support offline entry and synchronize when connectivity returns. De
 - Owner, editor, and viewer roles.
 - Sharing by an expiring invitation link/code that the owner distributes manually.
 - Device-local reminder enablement, with per-user preferences; shared events never silently enable another person's notifications.
-- Initial Android minimum SDK to be confirmed against the test phone and chosen libraries during F01.
+- Confirmed Android minimum: API 26; compile/target API 36.
 
 These defaults do not authorize paid subscriptions, automatic emails to other people, or production deployment. Implementation progress is tracked in `docs/progress.md`.
 
@@ -338,7 +338,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F05 — Local persistence and account isolation
 
-- Status: pending
+- Status: awaiting_device_check
+- Implemented: account-scoped Room storage, transactional record/outbox writes, DataStore start-screen preferences, stale-handle protection, and logout cleanup/unsynced-change confirmation. Build 4 passed all 20 tests, lint with zero errors, assembly and signature verification. Phone preference/account-switch checks remain pending; see docs/local-storage.md.
 - Depends on: F04.
 - Scope: Room setup, account-scoped repositories, outbox foundation, DataStore preferences, and logout cleanup hooks.
 - Acceptance: data survives restart; account switching cannot reveal another account's cached records; local record/outbox writes are atomic.

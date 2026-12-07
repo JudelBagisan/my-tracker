@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
 
-Current milestone: **F04 personal database foundation complete**. The user accepted build 3's authentication phone checks. Supabase now has owner-isolated profiles, personal expense books/calendars, memberships, and an idempotent initialization RPC. This milestone changes the database only; build 3 remains the current APK and does not yet call that RPC. Expenses, scheduling, and sharing remain clearly labeled as coming soon.
+Current milestone: **F05 local persistence and account isolation — awaiting phone checks**. The app now has account-bound Room storage, atomic record/outbox writes, DataStore start-screen preferences, and logout cleanup with pending-change confirmation. Build 4 passed all 20 tests, lint with zero errors, assembly and signature verification. Phone acceptance is still pending. Expense entry and cloud synchronization remain later features. See [local storage](docs/local-storage.md).
 
 ## Build and test
 
@@ -18,7 +18,7 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 3
+.\scripts\build-local.ps1 -BuildNumber 4
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
@@ -27,4 +27,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Next is **F05: Room persistence, account isolation, outbox foundation, and preferences**. The [database foundation](docs/database-foundation.md) documents its migration, API contract, 51 database assertions, anonymous API checks, and remaining Auth advisory.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Complete the F05 phone checks before **F06: expense models and exact money calculations**. The next distributed build number is 5. The [cloud database foundation](docs/database-foundation.md) remains unchanged: its setup RPC is ready for later authenticated data integration, and the app does not yet call it.

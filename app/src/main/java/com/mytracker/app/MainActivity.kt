@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mytracker.app.core.designsystem.MyTrackerTheme
+import com.mytracker.app.core.database.AccountStorage
 import com.mytracker.app.feature.auth.AuthViewModel
 import com.mytracker.app.feature.auth.AuthenticatedApp
 import com.mytracker.app.feature.auth.EncryptedAuthStore
@@ -19,7 +20,11 @@ import com.mytracker.app.feature.auth.SupabaseAuthRepository
 class MainActivity : ComponentActivity() {
     private val authModel by viewModels<AuthViewModel> {
         viewModelFactory {
-            initializer { AuthViewModel { scope -> SupabaseAuthRepository(EncryptedAuthStore(applicationContext), scope) } }
+            initializer {
+                AuthViewModel(localFactory = { scope -> AccountStorage(applicationContext, scope) }) { scope ->
+                    SupabaseAuthRepository(EncryptedAuthStore(applicationContext), scope)
+                }
+            }
         }
     }
 

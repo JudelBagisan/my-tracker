@@ -1,0 +1,202 @@
+package com.mytracker.app.core.database
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.room.Room
+import com.mytracker.app.AppDestination
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** One active, account-bound handle. Old handles fail closed after switch/logout. */
+class AccountStorage(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val cleanupHooks: List<AccountCleanupHook> = emptyList(),
+) : LocalDataController {
+    private val context = context.applicationContext
+    private val mutex = Mutex()
+    @Volatile private var active: Session? = null
+    private val mutableState = MutableStateFlow(LocalDataState())
+    override val state = mutableState.asStateFlow()
+    private val startKey = stringPreferencesKey("start_destination")
+
+    private class Session(
+        val accountId: String,
+        val database: TrackerDatabase,
+        val preferences: DataStore<Preferences>,
+        val preferenceJob: Job,
+    ) { var observation: Job? = null }
+
+    override suspend fun switchAccount(accountId: String?) = withContext(NonCancellable + Dispatchers.IO) {
+        mutex.withLock {
+            if (active?.accountId == accountId && (accountId == null || state.value.ready)) return@withLock
+            // Mask old UI immediately, before disk cleanup or opening another account.
+            mutableState.value = LocalDataState(accountId)
+            try {
+                releaseActive(clearSynced = true)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                mutableState.value = LocalDataState(accountId, error = STORAGE_ERROR)
+                return@withLock
+            }
+            if (accountId == null) return@withLock
+            var database: TrackerDatabase? = null
+            var preferenceJob: Job? = null
+            try {
+                val key = accountFileKey(accountId)
+                database = Room.databaseBuilder(context, TrackerDatabase::class.java, "tracker-$key.db")
+                    .build() // No destructive migration fallback; preserve data on schema mismatch.
+                preferenceJob = SupervisorJob(scope.coroutineContext[Job])
+                val preferences = PreferenceDataStoreFactory.create(
+                    scope = CoroutineScope(preferenceJob + Dispatchers.IO),
+                    produceFile = { File(context.filesDir, "datastore/account-$key.preferences_pb") },
+                )
+                val destination = preferences.data.first()[startKey].validDestination()
+                val count = database.records().pendingCount() // Open/validate before allowing the shell.
+                val session = Session(accountId, database, preferences, preferenceJob)
+                active = session
+                mutableState.value = LocalDataState(accountId, true, destination, count)
+                session.observation = scope.launch {
+                    combine(preferences.data, session.database.records().observePendingCount()) { prefs, pending ->
+                        LocalDataState(accountId, true, prefs[startKey].validDestination(), pending)
+                    }.catch { error ->
+                        if (error is CancellationException) throw error
+                        if (active === session) mutableState.value = LocalDataState(accountId, error = STORAGE_ERROR)
+                    }.collect { value -> if (active === session) mutableState.value = value }
+                }
+            } catch (error: Exception) {
+                preferenceJob?.cancelAndJoin()
+                database?.close()
+                active = null
+                mutableState.value = LocalDataState(accountId, error = STORAGE_ERROR)
+                if (error is CancellationException) throw error
+            }
+        }
+    }
+
+    fun repository(accountId: String): AccountRepository {
+        val session = active
+        check(session != null && session.accountId == accountId && state.value.ready) { "Account storage is not ready" }
+        return AccountRepository(session)
+    }
+
+    inner class AccountRepository internal constructor(private val token: Any) {
+        private suspend fun <T> access(block: suspend (Session) -> T): T = mutex.withLock {
+            val session = active
+            check(session != null && session === token && state.value.ready) { "This account session has closed" }
+            block(session)
+        }
+
+        suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
+        suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
+
+        /** Callers keep operationId stable across retries. No network work is performed here. */
+        suspend fun saveCollection(record: LocalCollection, operationId: String) = access { session ->
+            require(UUID.fromString(record.id).toString() == record.id)
+            require(UUID.fromString(operationId).toString() == operationId)
+            require(record.ownerId == session.accountId) { "Record belongs to another account" }
+            require(record.kind in setOf("expense_book", "calendar"))
+            require(record.name.isNotBlank() && record.name.length <= 80)
+            require(record.serverRevision == null || record.serverRevision > 0)
+            val payload = buildJsonObject {
+                put("version", 1); put("action", "upsert_collection")
+                put("id", record.id); put("owner_id", record.ownerId); put("kind", record.kind)
+                put("name", record.name); put("expected_revision", record.serverRevision)
+            }.toString()
+            val dao = session.database.records()
+            val duplicate = dao.operation(operationId)
+            if (duplicate != null) {
+                check(duplicate.recordId == record.id && duplicate.payload == payload) { "Operation ID reused for different data" }
+                return@access
+            }
+            val current = dao.collection(record.id)
+            check(current == null || current.kind == record.kind) { "Collection type cannot change" }
+            val next = record.copy(localRevision = Math.addExact(current?.localRevision ?: 0L, 1L))
+            dao.saveAndEnqueue(next, PendingOperation(
+                operationId = operationId, recordId = record.id, payload = payload,
+                createdAtMillis = System.currentTimeMillis(),
+            ))
+        }
+    }
+
+    override suspend fun setStartDestination(accountId: String, destination: String) = mutex.withLock {
+        require(AppDestination.entries.any { it.name == destination })
+        val session = active
+        check(session?.accountId == accountId) { "Account session changed" }
+        checkNotNull(session).preferences.edit { it[startKey] = destination }
+        Unit
+    }
+
+    override suspend fun prepareLogout(accountId: String, discardPending: Boolean): Int =
+        withContext(NonCancellable + Dispatchers.IO) {
+            mutex.withLock {
+                val session = active
+                check(session?.accountId == accountId) { "Account storage is unavailable; retry before signing out" }
+                val dao = checkNotNull(session).database.records()
+                val count = dao.pendingCount()
+                if (count > 0 && !discardPending) return@withLock count
+                cleanupHooks.forEach { it.cancelAccountWork(accountId) }
+                dao.clearAccount()
+                mutableState.value = LocalDataState()
+                releaseActive(clearSynced = false)
+                0
+            }
+        }
+
+    /** Lock cached data on session loss; preserve unsynced records for this account's next login. */
+    private suspend fun releaseActive(clearSynced: Boolean) {
+        val session = active ?: return
+        active = null
+        session.observation?.cancelAndJoin()
+        try {
+            if (clearSynced) {
+                cleanupHooks.forEach { it.cancelAccountWork(session.accountId) }
+                session.database.records().clearSyncedCollections()
+            }
+        } finally {
+            session.preferenceJob.cancelAndJoin()
+            session.database.close()
+        }
+    }
+
+    override suspend fun close() = withContext(NonCancellable + Dispatchers.IO) {
+        mutex.withLock {
+            mutableState.value = LocalDataState()
+            releaseActive(clearSynced = false) // App process close is not logout.
+        }
+    }
+
+    private fun String?.validDestination() = takeIf { value -> AppDestination.entries.any { it.name == value } } ?: "Home"
+
+    companion object {
+        const val STORAGE_ERROR = "Could not open your local data. Retry without clearing app data."
+        internal fun accountFileKey(accountId: String): String {
+            require(UUID.fromString(accountId).toString() == accountId) { "Invalid account identifier" }
+            return MessageDigest.getInstance("SHA-256").digest(accountId.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+    }
+}

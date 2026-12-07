@@ -75,7 +75,19 @@
 - All 51 role/constraint/RLS assertions passed with rollback-only fixtures, plus four anonymous Data API checks. Auth user count remains 2 and all new tables are empty after cleanup.
 - Database security/performance advisors are clear. The pre-existing Auth leaked-password protection warning is documented for production hardening; no paid plan or Auth policy changes were made.
 
-## Toolchain references
+## F05 local persistence — December 7, 2026
+
+- Applied the local Kotlin Patterns and Coroutines/Flow skills. Scope remains local storage infrastructure; Supabase schema, data and Auth settings are unchanged.
+- Use one Room database and DataStore preference file per canonical account UUID, with hashed filenames, and bind repository handles to an active account session. Invalidate old handles under the same mutex used for writes and logout.
+- Keep collection metadata and a versioned, durable outbox in Room schema 1. Export its schema; do not enable destructive fallback. Save records/operations atomically and require stable operation IDs for retries. No worker or cloud protocol is implemented in F05.
+- Persist a real Settings preference: the preferred start screen, applied on the next fresh opening. Keep this non-sensitive preference after logout; clear record caches after successful explicit logout.
+- On unexpected session loss, preserve pending records for that same account and clear unreferenced cache rows. Explicit discard is required before logout can remove pending changes. Register future account-work cancellation through cleanup hooks.
+- Require a real local-data dependency in the Android AuthViewModel factory; test doubles live only in test sources. Mask the shell until local storage belongs to the current authenticated account. Ignore refresh-driven reopening during logout.
+- Pin Room 2.8.5, DataStore 1.2.1 and KSP 2.2.21-2.0.5 to the existing Kotlin/AGP toolchain. Use Robolectric 4.16 to exercise generated Room code and file-backed DataStore on the host, without an emulator or a new KMP module.
+- Host tests use short method names: Robolectric embeds them in temporary native SQLite paths, and Windows path/journal limits caused three initial fixture-open failures. Assertions and production database paths were not weakened to work around this.
+- Existing auth behavior may require a connection to restore an expired session; local durability does not bypass authentication. Expense UI, account-specific exports and cloud delivery remain later cards.
+
+## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
 - [Compose December 2025 stable BOM](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)

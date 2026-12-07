@@ -45,3 +45,18 @@ Accepted by the user on December 6, 2026: “im done checking it works perfectly
 | Used/expired links show an error and do not replace a valid session | 3 | Covered by overall user acceptance; no separate result |
 | Network failure is clear; offline logout clears local access | 3 | Covered by overall user acceptance; no separate result |
 | Account screens remain usable with rotation, large text, keyboard and TalkBack | 3 | Overall acceptance; detailed accessibility audit still unreported |
+
+## F05 local persistence
+
+Build 4 adds account-specific start-screen preferences and local storage infrastructure. The phone checks below are pending; use [local-storage.md](local-storage.md) for the sequence. Expense entry and synchronization are not available in this build.
+
+| Check | Build/run | Result |
+|---|---|---|
+| Update over build 3; existing login remains usable | 4 | Pending phone test |
+| Choose Calendar in Settings, fully close/reopen, and start on Calendar | 4 | Pending phone test |
+| Start-screen preference survives reopening offline with a recently valid session | 4 | Pending phone test |
+| Two accounts keep different start screens and do not show each other's preference/email | 4 | Pending phone test |
+| Logout and Settings/Back still work | 4 | Pending phone test |
+| Start-screen choices remain accessible with large text and rotation | 4 | Pending phone test |
+
+Pending-record durability, discard confirmation, stale repository handles and transaction rollback are covered by automated fixtures; there is no user-facing record-entry screen yet to exercise those paths on the phone.

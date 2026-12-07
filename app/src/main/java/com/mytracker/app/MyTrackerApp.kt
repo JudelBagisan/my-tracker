@@ -50,8 +50,11 @@ import com.mytracker.app.feature.shell.SettingsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyTrackerApp(accountEmail: String, authMessage: String?, signingOut: Boolean, onSignOut: () -> Unit) {
-    var destinationName by rememberSaveable { mutableStateOf(AppDestination.Home.name) }
+fun MyTrackerApp(
+    accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
+    startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
+) {
+    var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sectionPickerOpen by rememberSaveable { mutableStateOf(false) }
     val destination = AppDestination.entries.firstOrNull { it.name == destinationName }
@@ -134,7 +137,8 @@ fun MyTrackerApp(accountEmail: String, authMessage: String?, signingOut: Boolean
                     .verticalScroll(rememberScrollState())
                     .padding(TrackerSpacing.large)
                 when {
-                    settingsOpen -> SettingsScreen(accountEmail, authMessage, signingOut, onSignOut, contentModifier)
+                    settingsOpen -> SettingsScreen(accountEmail, authMessage, accountBusy, signingOut, onSignOut,
+                        startDestination, pendingCount, onStartDestinationChange, contentModifier)
                     destination == AppDestination.Home -> HomeScreen(
                         modifier = contentModifier,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },
