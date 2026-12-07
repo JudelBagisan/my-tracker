@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: F03 accepted; F04 complete; F05 build 4 passed automated verification on December 7, 2026 and awaits phone checks. F01 uses the approved local-build alternative; detailed F02 accessibility checks remain unreported. See `docs/progress.md`.
+Status: F03 accepted; F04 complete; F06a–c implemented and verified on December 8, 2026. Build 6 awaits update/reopen checks; F05 phone acceptance remains unreported. F01 uses the approved local-build alternative. See `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -347,9 +347,9 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F06 — Expense data and money calculations
 
-- Status: in_progress
+- Status: awaiting_device_check
 - Substeps (one per session): **F06a** domain models, exact arithmetic and validation; **F06b** Room entities, non-destructive migration, account-bound transactional persistence and local integrity tests; **F06c** cloud models, owner-only policies, constraints and database isolation tests. F06 remains incomplete until all three pass; F05 phone checks remain pending.
-- F06a: done on December 8, 2026. Build 5 passed all 30 tests (10 new domain cases), lint with zero errors, assembly and signing. F06b/F06c: pending. See `docs/expense-models.md`.
+- F06a–c implementation and automated verification complete on December 8, 2026. Build 6 passed all 34 Android tests, lint with zero errors, assembly and signing. Hosted schema passed 38 rollback-only assertions. Phone update/reopen remains pending. See `docs/expense-models.md` and `docs/expense-persistence.md`.
 - Depends on: F05.
 - Scope: local/cloud expense and item models, categories, constraints, owner-only policies, exact arithmetic, validation, and transaction boundaries.
 - Acceptance: money/quantity tests cover normal input, invalid input, rounding policy, maximum values, and overflow; cross-book category references fail.

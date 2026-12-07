@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.Room
+import androidx.room.withTransaction
+import com.mytracker.app.core.expense.*
+import java.time.LocalDate
 import com.mytracker.app.AppDestination
 import java.io.File
 import java.security.MessageDigest
@@ -29,6 +32,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonArray
 
 /** One active, account-bound handle. Old handles fail closed after switch/logout. */
 class AccountStorage(
@@ -112,6 +116,67 @@ class AccountStorage(
 
         suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
         suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
+
+        suspend fun expenses(): List<Expense> = access { session ->
+            session.database.withTransaction {
+                val dao = session.database.expenses()
+                dao.all().map { row ->
+                    check(row.currency == "PHP") { "Unsupported stored currency" }
+                    Expense(ExpenseId(row.id), ExpenseId(row.bookId), LocalDate.parse(row.date),
+                        dao.items(row.id).map { item ->
+                            val category = item.categoryId?.let { id ->
+                                val stored = checkNotNull(dao.category(id))
+                                ExpenseCategory(ExpenseId(stored.id), ExpenseId(stored.bookId), stored.name)
+                            }
+                            ExpenseItem(ExpenseId(item.id), item.name, PhpMoney(item.unitPriceCentavos), item.quantity, category)
+                        }, PaymentMethod.valueOf(row.paymentMethod), row.note)
+                }
+            }
+        }
+
+        /** Purchase + items + category snapshots + outbox are one atomic local change. */
+        suspend fun saveExpense(expense: Expense, operationId: String, expectedRevision: Long? = null) = access { session ->
+            require(UUID.fromString(operationId).toString() == operationId)
+            require(expectedRevision == null || expectedRevision > 0)
+            val payload = buildJsonObject {
+                put("version", 1); put("action", "upsert_expense")
+                put("id", expense.id.value); put("book_id", expense.bookId.value)
+                put("date", expense.date.toString()); put("currency", expense.currency.name)
+                put("payment_method", expense.paymentMethod.name); put("note", expense.note)
+                put("expected_revision", expectedRevision)
+                put("items", buildJsonArray { expense.items.forEach { item -> add(buildJsonObject {
+                    put("id", item.id.value); put("name", item.name)
+                    put("unit_price_centavos", item.unitPrice.centavos); put("quantity", item.quantity)
+                    put("category_id", item.category?.id?.value); put("category_name", item.category?.name)
+                }) } })
+            }.toString()
+            session.database.withTransaction {
+                val records = session.database.records()
+                val book = checkNotNull(records.collection(expense.bookId.value)) { "Expense book is missing" }
+                require(book.ownerId == session.accountId && book.kind == "expense_book") { "Invalid expense book" }
+                val prior = records.operation(operationId)
+                if (prior != null) {
+                    check(prior.recordId == book.id && prior.payload == payload) { "Operation ID reused for different data" }
+                    return@withTransaction
+                }
+                val dao = session.database.expenses()
+                val previous = dao.expense(expense.id.value)
+                require(previous == null || previous.bookId == book.id) { "Expense cannot move between books" }
+                expense.items.mapNotNull { it.category }.forEach { category ->
+                    val row = CategoryRow(category.id.value, book.id, category.name)
+                    val stored = dao.category(row.id)
+                    if (stored == null) dao.addCategory(row) else require(stored == row) { "Category snapshot has changed" }
+                }
+                dao.putExpense(ExpenseRow(expense.id.value, book.id, expense.date.toString(), "PHP",
+                    expense.paymentMethod.name, expense.note, expectedRevision,
+                    Math.addExact(previous?.localRevision ?: 0L, 1L)))
+                dao.removeItems(expense.id.value)
+                dao.addItems(expense.items.mapIndexed { index, item -> ItemRow(item.id.value, expense.id.value,
+                    book.id, index, item.name, item.unitPrice.centavos, item.quantity, item.category?.id?.value) })
+                records.enqueue(PendingOperation(operationId = operationId, recordId = book.id,
+                    payload = payload, createdAtMillis = System.currentTimeMillis()))
+            }
+        }
 
         /** Callers keep operationId stable across retries. No network work is performed here. */
         suspend fun saveCollection(record: LocalCollection, operationId: String) = access { session ->

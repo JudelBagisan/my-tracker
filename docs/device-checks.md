@@ -60,3 +60,15 @@ Build 4 adds account-specific start-screen preferences and local storage infrast
 | Start-screen choices remain accessible with large text and rotation | 4 | Pending phone test |
 
 Pending-record durability, discard confirmation, stale repository handles and transaction rollback are covered by automated fixtures; there is no user-facing record-entry screen yet to exercise those paths on the phone.
+
+## F06 Room upgrade — build 6
+
+All 34 Android tests and 38 cloud SQL assertions passed. Physical-phone checks remain pending:
+
+| Check | Build/run | Result |
+|---|---|---|
+| Install over existing build without uninstalling | 6 | Pending phone test |
+| Reopen with existing account and start-screen preference | 6 | Pending phone test |
+| Settings, account switching and logout remain usable | 6 | Pending phone test |
+
+The v1→v2 data/outbox migration is verified by an automated file-backed SQLite fixture. Expense entry remains F07, so no user-entered expense test is claimed yet.

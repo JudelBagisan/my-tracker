@@ -1,6 +1,7 @@
 package com.mytracker.app.core.database
 
 import androidx.room.Dao
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -74,7 +75,9 @@ internal abstract class TrackerDao {
     }
 }
 
-@Database(entities = [LocalCollection::class, PendingOperation::class], version = 1, exportSchema = true)
+@Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class, ItemRow::class],
+    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
 internal abstract class TrackerDatabase : RoomDatabase() {
     abstract fun records(): TrackerDao
+    abstract fun expenses(): ExpenseDao
 }

@@ -1,5 +1,13 @@
 # Decisions
 
+## F06b/F06c — December 8, 2026
+
+- User explicitly authorized continuing through C in one session. Added Room v2 via additive auto-migration; retained v1 exported schema and verified existing data/outbox preservation.
+- Reuse collection-scoped pending operations with versioned expense payloads. Retain the whole book while any pending operation exists. Save purchase/items/category snapshots/outbox atomically; category name changes need a future explicit operation.
+- Use immediate local category foreign keys after a deferred-constraint rollback test exposed an invalid row remaining visible in the host runtime. Final transaction and logout cascade tests pass.
+- Cloud rows use owner-only RLS through expense books, narrow column grants, generated line totals and deferred whole-purchase checks. Header/items must be written in one transaction; network RPC, deduplication and conflict checks remain F10. Parent updates serialize item edits and advance parent revisions; concurrent-request stress testing remains part of F10.
+- Follow-up whitespace constraint migration was added without changing applied migration history. No SDK upgrade, user-data backfill, sharing rules or app-side cloud writes were added.
+
 ## F06a — December 8, 2026
 
 - Split F06 into domain/calculation, Room persistence/migration, and cloud schema/security substeps to honor small development sessions. Preserve all parent-card acceptance criteria. F05 phone checks remain unconfirmed; independent calculation work proceeds without asserting device acceptance.

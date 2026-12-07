@@ -35,4 +35,4 @@ No expenses are saved or synchronized by this substep. The app's visible screens
 
 `ExpenseModelsTest` covers exact decimals, rejected precision/malformed input, checked overflow, quantity/price/total boundaries, multi-item totals, zero prices, duplicate IDs, item counts, foreign-book categories, immutable snapshots, and date/note limits. Build results are recorded in `docs/progress.md` after verification.
 
-Build 5 (`0.1.5-dev`) passed on December 8, 2026: all 30 tests, lint with zero errors and 17 warnings, APK assembly and existing-key signature verification. The ten new domain tests all passed. F06a is complete; F06b/F06c and F05 phone checks remain pending.
+Build 5 (`0.1.5-dev`) passed on December 8, 2026: all 30 tests, lint with zero errors and 17 warnings, APK assembly and existing-key signature verification. The ten new domain tests all passed. F06b/F06c were subsequently implemented and verified in build 6; see [persistence](expense-persistence.md). Phone checks remain pending.
