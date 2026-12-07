@@ -347,7 +347,9 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F06 — Expense data and money calculations
 
-- Status: pending
+- Status: in_progress
+- Substeps (one per session): **F06a** domain models, exact arithmetic and validation; **F06b** Room entities, non-destructive migration, account-bound transactional persistence and local integrity tests; **F06c** cloud models, owner-only policies, constraints and database isolation tests. F06 remains incomplete until all three pass; F05 phone checks remain pending.
+- F06a: done on December 8, 2026. Build 5 passed all 30 tests (10 new domain cases), lint with zero errors, assembly and signing. F06b/F06c: pending. See `docs/expense-models.md`.
 - Depends on: F05.
 - Scope: local/cloud expense and item models, categories, constraints, owner-only policies, exact arithmetic, validation, and transaction boundaries.
 - Acceptance: money/quantity tests cover normal input, invalid input, rounding policy, maximum values, and overflow; cross-book category references fail.

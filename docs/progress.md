@@ -1,8 +1,16 @@
 # Progress handoff
 
-Updated: December 7, 2026 (Asia/Manila).
+Updated: December 8, 2026 (Asia/Manila).
 
 **F03 accepted; F04 complete; F05 awaiting device check.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
+
+## F06a expense domain layer
+
+- F06 split into F06a domain/calculations, F06b Room persistence/migration, F06c cloud schema/security. Original acceptance criteria retained. User requested continued development; F05 phone checks have not been reported and are not marked passed.
+- Applied `.agents/skills/kotlin-patterns`. Added `core/expense/ExpenseModels.kt` and ten tests in `ExpenseModelsTest.kt`.
+- Exact PHP centavos, strict decimal input with no rounding, checked arithmetic, bounded whole quantities and totals, immutable purchase snapshots, canonical IDs, same-book category checks and explicit date/name/note limits. Contract: `docs/expense-models.md`.
+- **F06a done.** Build 5 passed all **30 tests** (10 expense domain, 8 storage, 9 auth ViewModel, 3 auth contract), lint with zero errors and 17 warnings, APK assembly and signature verification. Final log: `.tools/local-build-expense-models.log`.
+- No Room schema or Supabase changes, network calls, expense UI, or synchronization in F06a. Persistence and server enforcement remain required in F06b/F06c.
 
 ## F05 delivered
 
@@ -15,8 +23,8 @@ Updated: December 7, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK: `dist/my-tracker-dev-4.apk`, version `0.1.4-dev`, code 4, package `com.mytracker.app.dev`, min API 26 / target 36. Install over build 3 without uninstalling; the signing identity is unchanged.
-- APK SHA-256: `1a1648be5710cace7c134e4fa3160734d8f534a1bd15f584c845dffa6fa22b67` (matches the generated checksum file).
+- Latest verified APK: `dist/my-tracker-dev-5.apk`, version `0.1.5-dev`, code 5, package `com.mytracker.app.dev`, min API 26 / target 36. Install over the existing app without uninstalling; the signing identity is unchanged. No visible expense UI in this build.
+- APK SHA-256: `45c49fcf1c49dd9f575bd02aa01a482c364fb3ebce500a01fc5b6f995bdfdc35` (generated checksum file).
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
 - Build 4 retains registration, login, PKCE email confirmation/password recovery and encrypted sessions, adding local storage and Settings → Start screen. Pending-change confirmation is covered by automated fixtures because record-entry screens are not implemented yet.
 - The shell still labels expense entry, calendar records, insights and sharing as coming soon.
@@ -43,11 +51,11 @@ Updated: December 7, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Record the user's build 4 phone checks from `docs/device-checks.md`. Once accepted, close F05 and implement only **F06: expense data and exact money calculations** in the next feature session. Read its card and apply Kotlin/Flow and Supabase/Postgres skills before changing the local/cloud models. F06 stops at the tested model/calculation layer; full expense-entry UI is F07.
+Implement **F06b: Room persistence and migration** in the next feature session. Preserve existing collection/outbox data, test the v1 upgrade, and enforce expense/item/category integrity and atomic writes. Follow with F06c cloud schema/RLS in a separate session. Record F05 phone checks when the user supplies them; do not infer acceptance from a request to continue. Full expense-entry UI is F07.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **5 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
+The next distributed Android build number must be **6 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
 
 ## Environment and access
 

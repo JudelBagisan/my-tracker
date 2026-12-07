@@ -1,5 +1,12 @@
 # Decisions
 
+## F06a — December 8, 2026
+
+- Split F06 into domain/calculation, Room persistence/migration, and cloud schema/security substeps to honor small development sessions. Preserve all parent-card acceptance criteria. F05 phone checks remain unconfirmed; independent calculation work proceeds without asserting device acceptance.
+- Use integer centavos and checked arithmetic. Reject more than two decimal places instead of silently rounding. Whole quantities default to one; accept 1–10,000. Allow zero-price items, but no negative expenses/refunds.
+- Limit unit price to PHP 999,999.99, purchase total to PHP 9,999,999,999.99, and each purchase to 100 items. Keep these limits aligned in future Room and PostgreSQL enforcement.
+- Domain snapshots defensively copy items, derive totals, reject duplicate IDs and foreign-book category references. Database existence, account authorization and transaction enforcement remain F06b/F06c responsibilities. See `docs/expense-models.md`.
+
 ## F01 — November 30, 2026
 
 - Work only on the build foundation; F02 and later remain pending.
