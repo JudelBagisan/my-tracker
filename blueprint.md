@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: F03 accepted; F04 complete; F06a–c implemented and verified on December 8, 2026. Build 6 awaits update/reopen checks; F05 phone acceptance remains unreported. F01 uses the approved local-build alternative. See `docs/progress.md`.
+Status: F07 local create/read implemented; all 43 automated tests passed on December 8, 2026. Phone acceptance remains pending for F05–F07. F01 uses the approved local-build alternative. See `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -357,7 +357,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F07 — Add and view local expenses
 
-- Status: pending
+- Status: awaiting_device_check
+- Implemented: native Compose form/list/details, account-bound personal-book initialization, local saving with pending indicators and duplicate-tap protection. All 43 tests passed, including the host UI flow, retry/account-switch cases and offline Room reopen. See `docs/expense-entry.md`; prior F05/F06 phone checks remain unconfirmed.
 - Depends on: F06.
 - Scope: date/book selector, item rows, live totals, save action, local list/detail screens, and pending-sync indicator.
 - Acceptance: a multi-item expense saves offline, totals correctly, survives restart, and appears once in the list; repeated tapping does not duplicate the save.

@@ -16,7 +16,7 @@
     <string name="home_title">Your day. Your spending.</string>
     <string name="home_description">A little more clarity, every day.</string>
     <string name="home_spending_title">Make room for what matters.</string>
-    <string name="home_spending_description">Your spending overview will live here as expense tracking becomes available.</string>
+    <string name="home_spending_description">Record a purchase, check its item totals, and keep it saved on this phone. Spending summaries are coming later.</string>
     <string name="home_calendar_title">Keep your plans close.</string>
     <string name="home_calendar_description">Your upcoming activities will appear here when your calendar is ready.</string>
     <string name="open_expenses">Open expenses</string>

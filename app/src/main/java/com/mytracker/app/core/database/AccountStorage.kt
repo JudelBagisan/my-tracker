@@ -117,6 +117,22 @@ class AccountStorage(
         suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
         suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
 
+        /** Cache verified server identities without creating a local mutation. */
+        suspend fun cacheCollections(records: List<LocalCollection>) = access { session ->
+            records.forEach {
+                require(UUID.fromString(it.id).toString() == it.id)
+                require(it.ownerId == session.accountId && it.kind in setOf("expense_book", "calendar"))
+                require(it.name.isNotBlank() && it.name.length <= 80 && (it.serverRevision ?: 0) > 0)
+            }
+            session.database.withTransaction {
+                records.forEach { row ->
+                    val old = session.database.records().collection(row.id)
+                    if (old == null) session.database.records().putCollection(row)
+                    else require(old.ownerId == row.ownerId && old.kind == row.kind)
+                }
+            }
+        }
+
         suspend fun expenses(): List<Expense> = access { session ->
             session.database.withTransaction {
                 val dao = session.database.expenses()

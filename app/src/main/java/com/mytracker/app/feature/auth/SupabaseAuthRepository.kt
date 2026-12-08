@@ -1,6 +1,10 @@
 package com.mytracker.app.feature.auth
 
 import com.mytracker.app.BuildConfig
+import com.mytracker.app.feature.expenses.PersonalCollectionSource
+import com.mytracker.app.feature.expenses.decodePersonalCollections
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.auth
@@ -25,7 +29,7 @@ import kotlinx.coroutines.withContext
 class SupabaseAuthRepository(
     private val store: EncryptedAuthStore,
     private val scope: CoroutineScope,
-) : AuthRepository {
+) : AuthRepository, PersonalCollectionSource {
     private val client = if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
             defaultLogLevel = LogLevel.NONE
@@ -38,6 +42,7 @@ class SupabaseAuthRepository(
                 codeVerifierCache = store
                 autoLoadFromStorage = false
             }
+            install(Postgrest)
         }
     } else null
     private val mutableSession = MutableStateFlow(AuthSession())
@@ -149,6 +154,13 @@ class SupabaseAuthRepository(
     override suspend fun close() {
         observer?.cancel()
         client?.close()
+    }
+
+    override suspend fun initializeCollections(accountId: String): List<com.mytracker.app.core.database.LocalCollection> {
+        check(session.value.userId == accountId && !session.value.needsNewPassword)
+        val data = checkNotNull(client).postgrest.rpc("initialize_personal_collections").data
+        check(session.value.userId == accountId && !session.value.needsNewPassword)
+        return decodePersonalCollections(data, accountId)
     }
 
     private fun redirect(path: String) = "${BuildConfig.APPLICATION_ID}://auth$path"

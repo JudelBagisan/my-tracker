@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.mytracker.app.core.expense.*
+import com.mytracker.app.feature.expenses.LocalExpenseDataSource
+import com.mytracker.app.feature.expenses.PersonalCollectionSource
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -121,5 +123,34 @@ class ExpenseStorageTest {
             } }
             assertTrue(db.expenses().items(expense).isEmpty())
         } finally { db.close() }
+    }
+
+    @Test fun offlineEntryReopens() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val storage = AccountStorage(context, scope)
+        try {
+            val account = id(); val book = id(); val calendar = id()
+            var calls = 0
+            storage.switchAccount(account)
+            var repo = storage.repository(account)
+            val online = LocalExpenseDataSource(account, repo, PersonalCollectionSource {
+                calls++
+                listOf(LocalCollection(book, account, "expense_book", "Personal expenses", 1),
+                    LocalCollection(calendar, account, "calendar", "Personal calendar", 1))
+            })
+            assertEquals(book, online.books().single().id)
+            assertTrue(repo.pendingOperations().isEmpty()) // Server cache is not an unsynced edit.
+            val draft = Expense(ExpenseId(id()), ExpenseId(book), LocalDate.of(2026,12,8), listOf(
+                ExpenseItem(ExpenseId(id()), "Rice", PhpMoney(1235), 2),
+                ExpenseItem(ExpenseId(id()), "Fare", PhpMoney(1500))))
+            val op = id(); online.save(draft,op); online.save(draft,op)
+            storage.close(); storage.switchAccount(account); repo = storage.repository(account)
+            val offline = LocalExpenseDataSource(account, repo, PersonalCollectionSource { error("No internet") })
+            assertEquals(book, offline.books().single().id)
+            val saved = offline.expenses().single()
+            assertEquals(3970L, saved.expense.total.centavos)
+            assertEquals(listOf("Rice", "Fare"), saved.expense.items.map { it.name })
+            assertTrue(saved.pending); assertEquals(1, calls); assertEquals(1, repo.pendingOperations().size)
+        } finally { storage.close(); scope.cancel() }
     }
 }

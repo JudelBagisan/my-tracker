@@ -74,6 +74,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel) {
                 startDestination = state.localData.startDestination,
                 pendingCount = state.localData.pendingCount,
                 onStartDestinationChange = viewModel::setStartDestination,
+                expenses = viewModel.expenses,
             )
         }
         else -> AuthScreen(state, viewModel::navigate, viewModel::submit, viewModel::signOut)

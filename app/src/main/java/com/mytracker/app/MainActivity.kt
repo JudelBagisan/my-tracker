@@ -16,12 +16,20 @@ import com.mytracker.app.feature.auth.AuthViewModel
 import com.mytracker.app.feature.auth.AuthenticatedApp
 import com.mytracker.app.feature.auth.EncryptedAuthStore
 import com.mytracker.app.feature.auth.SupabaseAuthRepository
+import com.mytracker.app.feature.expenses.LocalExpenseDataSource
+import com.mytracker.app.feature.expenses.PersonalCollectionSource
+import com.mytracker.app.feature.expenses.DeferredExpenseDataSource
 
 class MainActivity : ComponentActivity() {
     private val authModel by viewModels<AuthViewModel> {
         viewModelFactory {
             initializer {
-                AuthViewModel(localFactory = { scope -> AccountStorage(applicationContext, scope) }) { scope ->
+                AuthViewModel(localFactory = { scope -> AccountStorage(applicationContext, scope) },
+                    expenseSourceFactory = { account, local, auth ->
+                        DeferredExpenseDataSource {
+                            LocalExpenseDataSource(account, (local as AccountStorage).repository(account), auth as PersonalCollectionSource)
+                        }
+                    }) { scope ->
                     SupabaseAuthRepository(EncryptedAuthStore(applicationContext), scope)
                 }
             }

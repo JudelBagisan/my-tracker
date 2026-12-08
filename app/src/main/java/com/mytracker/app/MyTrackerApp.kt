@@ -47,12 +47,15 @@ import com.mytracker.app.core.designsystem.TrackerSpacing
 import com.mytracker.app.feature.home.HomeScreen
 import com.mytracker.app.feature.shell.FeaturePlaceholder
 import com.mytracker.app.feature.shell.SettingsScreen
+import com.mytracker.app.feature.expenses.ExpenseController
+import com.mytracker.app.feature.expenses.ExpenseScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyTrackerApp(
     accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
     startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
+    expenses: ExpenseController,
 ) {
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -144,6 +147,8 @@ fun MyTrackerApp(
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },
                         onOpenCalendar = { destinationName = AppDestination.Calendar.name },
                     )
+                    destination == AppDestination.Expenses -> ExpenseScreen(expenses,
+                        Modifier.widthIn(max = 720.dp).fillMaxSize())
                     else -> FeaturePlaceholder(destination, contentModifier)
                 }
             }

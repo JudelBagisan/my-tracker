@@ -2,9 +2,9 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
 
-Current milestone: **F06 expense persistence — awaiting phone update checks**. The app has account-bound Room storage, atomic record/outbox writes, DataStore start-screen preferences, and logout cleanup with pending-change confirmation. F05's detailed phone acceptance remains pending. Expense entry and cloud synchronization remain later features. See [local storage](docs/local-storage.md).
+Current milestone: **F07 local expense entry — awaiting phone checks**. Add purchases with multiple items, select dates/books/payment methods, see exact PHP totals, and open saved purchase details. First-time personal-book setup requires internet; subsequent saves use local storage. Expenses show pending status because cloud synchronization is not implemented yet. See [expense entry and phone checks](docs/expense-entry.md).
 
-**F06a–c implementation is complete**: exact PHP calculations, Room v2 persistence/migration, and owner-only cloud expense tables. Build 6 passed all 34 Android tests, lint with zero errors, assembly and signing; 38 cloud database assertions passed. Phone update checks remain pending. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md). Expense-entry screens are F07.
+F07 passed **43 automated tests**, including a Compose entry/save/details interaction and actual offline Room reopen. F06's cloud schema previously passed 38 assertions. Detailed F05/F06/F07 phone acceptance remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
 
 ## Build and test
 
@@ -20,7 +20,7 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 7
+.\scripts\build-local.ps1 -BuildNumber 8
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
@@ -29,4 +29,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Next is F07 after recording the pending phone checks. The [cloud database foundation](docs/database-foundation.md) setup RPC still needs authenticated app integration; expense synchronization is scheduled separately.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Record F07 phone results, then continue with F08: edit, duplicate and delete local expenses. The app now calls the personal-book setup RPC when needed; expense synchronization remains scheduled separately.

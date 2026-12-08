@@ -4,13 +4,20 @@ Updated: December 8, 2026 (Asia/Manila).
 
 **F03 accepted; F04 complete; F05 awaiting device check.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
 
+## F07 implemented; awaiting phone checks
+
+- User requested F07. Added native Compose entry/list/details, date/book/payment selectors, exact live totals, validation, pending labels, ViewModel-owned draft state and duplicate-save protection.
+- Authenticated Postgrest setup calls the existing F04 RPC only when the local expense book is missing; validated server identities are cached without outbox edits. See `docs/expense-entry.md`.
+- Final verification passed **43 tests**, no skips: 8 account storage, 5 expense storage, 10 money/model, 3 auth contract, 9 auth ViewModel, 7 expense controller and 1 Compose interaction test. Lint has zero errors and 18 warnings (16 dependency advisories, 2 unused resources). Final log: `.tools/local-build-expense-entry-resumed.log`. This includes the account-handle acquisition guard after the interrupted run.
+- No cloud schema changes or expense synchronization. F05/F06 phone checks remain unreported. Stop before F08.
+
 ## F06b/F06c delivered; phone update check pending
 
 - User explicitly requested continuing through C. Applied Kotlin/Flow and Supabase/Postgres skills. Scope and contracts: `docs/expense-persistence.md`.
 - Added Room v2 with additive auto-migration, account-bound expense read/save methods, atomic purchase/item/category/outbox writes and composite category/book foreign keys. Four new storage tests cover v1 preservation, retry/reopen/logout/account switching, rollback and wrong-book categories.
 - Applied hosted migrations `20261207174235_expense_models.sql` and `20261207174749_expense_name_validation.sql`. All 38 rollback-only SQL assertions passed. No schema/RLS advisory issues; existing Auth warning and informational unused-index notices documented.
 - First Android run failed two tests (optional indices in the v1 fixture; deferred category FK behavior). Corrected the fixture and made the category FK immediate. Final build 6 passed all **34 tests**, zero skipped, lint **zero errors / 17 warnings**, assembly and existing-key signature verification. Final log: `.tools/local-build-expense-storage-final.log`.
-- F05 phone checks remain unreported. Do not start F07 in this session.
+- F05/F06 phone checks remain unreported; F07 proceeded at the user's explicit request.
 
 ## Completed F06a domain layer
 
@@ -18,7 +25,7 @@ Updated: December 8, 2026 (Asia/Manila).
 - Applied `.agents/skills/kotlin-patterns`. Added `core/expense/ExpenseModels.kt` and ten tests in `ExpenseModelsTest.kt`.
 - Exact PHP centavos, strict decimal input with no rounding, checked arithmetic, bounded whole quantities and totals, immutable purchase snapshots, canonical IDs, same-book category checks and explicit date/name/note limits. Contract: `docs/expense-models.md`.
 - **F06a done.** Build 5 passed all **30 tests** (10 expense domain, 8 storage, 9 auth ViewModel, 3 auth contract), lint with zero errors and 17 warnings, APK assembly and signature verification. Final log: `.tools/local-build-expense-models.log`.
-- F06a had no Room schema or Supabase changes; persistence and server enforcement were subsequently completed in F06b/F06c above. Expense UI and synchronization remain future work.
+- F06a had no Room schema or Supabase changes; persistence and server enforcement were subsequently completed in F06b/F06c above. Expense synchronization remains future work.
 
 ## F05 delivered
 
@@ -31,12 +38,12 @@ Updated: December 8, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK: `dist/my-tracker-dev-6.apk`, version `0.1.6-dev`, code 6, package `com.mytracker.app.dev`, min API 26 / target 36. Install over the existing app without uninstalling; the signing identity is unchanged. No visible expense UI in this build.
-- APK SHA-256: `9fdce5fd1e7d72e944b94951e9ce801e407a3b52f6c51aef4d8b3896809018fa` (generated checksum file).
+- Latest verified APK: `dist/my-tracker-dev-7.apk`, version `0.1.7-dev`, code 7, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
+- APK SHA-256: `6d188d541134a87e40cd21965b3b6d3855684e5be11867c4ec37c2e34b964397` (matches the generated checksum file).
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 4 retains registration, login, PKCE email confirmation/password recovery and encrypted sessions, adding local storage and Settings → Start screen. Pending-change confirmation is covered by automated fixtures because record-entry screens are not implemented yet.
-- The shell still labels expense entry, calendar records, insights and sharing as coming soon.
-- F05 makes no Supabase schema/configuration/data changes. Build 4 does not call F04's setup RPC yet. Expired authentication restored offline may still require reconnecting; local data is preserved.
+- Build 7 retains authentication and local preferences, adding expense entry/list/details. Pending-change logout confirmation can now be checked with user-entered test purchases.
+- Calendar records, insights, sharing and cloud expense synchronization remain unavailable.
+- F07 makes no Supabase schema/configuration changes. The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting; local data is preserved.
 
 ## F04 delivered and deployed
 
@@ -59,11 +66,11 @@ Updated: December 8, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Record the build 6 update/reopen and F05 preference/account-switch phone results when supplied. Next implementation is **F07: add and view local expenses**. Reuse F06 domain/repository methods and stable operation IDs. The app still needs authenticated personal-book initialization against F04's RPC before real entry; persist the returned IDs rather than inventing a replacement personal book on every login. The existing offline-auth restoration limitation still applies. No synchronization endpoint exists yet; F10–F13 remain pending.
+Record the user's build 7 phone checks. Next implementation is **F08: edit, duplicate and delete local expenses**. Preserve transactional outbox behavior and stable retry IDs, and add explicit delete confirmation/undo semantics. F07 connects the F04 personal-book RPC; real authenticated HTTP initialization still needs phone acceptance. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **7 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
+The next distributed Android build number must be **8 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
 
 ## Environment and access
 

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytracker.app.core.database.LocalDataController
 import com.mytracker.app.core.database.LocalDataState
+import com.mytracker.app.feature.expenses.ExpenseController
+import com.mytracker.app.feature.expenses.ExpenseDataSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -29,6 +31,7 @@ data class AuthUiState(
 
 class AuthViewModel(
     localFactory: (CoroutineScope) -> LocalDataController,
+    private val expenseSourceFactory: ((String, LocalDataController, AuthRepository) -> ExpenseDataSource)? = null,
     repositoryFactory: (CoroutineScope) -> AuthRepository,
 ) : ViewModel() {
     private val repository = repositoryFactory(viewModelScope)
@@ -39,6 +42,19 @@ class AuthViewModel(
     private var pendingOperations = 0
     private var pendingLinks = 0
     private var logoutInProgress = false
+    val expenses = ExpenseController(viewModelScope)
+    private var expenseAccount: String? = null
+
+    private fun bindExpenses() {
+        val current = state.value
+        val account = current.session.userId?.takeIf {
+            !current.session.loading && !current.session.needsNewPassword &&
+                current.localData.ready && current.localData.accountId == it
+        }
+        if (account == expenseAccount) return
+        expenseAccount = account
+        expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
+    }
 
     init {
         viewModelScope.launch {
@@ -52,11 +68,12 @@ class AuthViewModel(
                         else -> it.page
                     })
                 }
+                bindExpenses()
                 if (!logoutInProgress) localData.switchAccount(session.userId)
             }
         }
         viewModelScope.launch {
-            localData.state.collect { data -> mutableState.update { it.copy(localData = data) } }
+            localData.state.collect { data -> mutableState.update { it.copy(localData = data) }; bindExpenses() }
         }
         perform { repository.restore() }
     }

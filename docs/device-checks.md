@@ -72,3 +72,17 @@ All 34 Android tests and 38 cloud SQL assertions passed. Physical-phone checks r
 | Settings, account switching and logout remain usable | 6 | Pending phone test |
 
 The v1→v2 data/outbox migration is verified by an automated file-backed SQLite fixture. Expense entry remains F07, so no user-entered expense test is claimed yet.
+
+## F07 entry — build 7
+
+Build 7 passed all 43 automated tests, lint with zero errors, assembly and signing. Phone acceptance remains pending; see [expense-entry.md](expense-entry.md) for exact inputs and expected totals.
+
+| Check | Build/run | Result |
+|---|---|---|
+| Update without uninstalling and initialize the personal book online | 7 | Pending phone test |
+| Rice 12.35 × 2 plus Fare 15.00 × 1 totals PHP 39.70 | 7 | Pending phone test |
+| Offline save appears once, opens itemized details and shows pending status | 7 | Pending phone test |
+| Saved purchase survives close/reopen | 7 | Pending phone test |
+| Invalid fields retain the draft and show a clear error | 7 | Pending phone test |
+| Rotation/tab switch retain draft; date picker, keyboard and large text remain usable | 7 | Pending phone test |
+| Stay signed in preserves pending expenses when logout is requested | 7 | Pending phone test |

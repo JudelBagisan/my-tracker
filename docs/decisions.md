@@ -1,5 +1,14 @@
 # Decisions
 
+## F07 — December 8, 2026
+
+- Extend the existing native Compose design system. No external design service or UI framework change.
+- Install Postgrest 3.2.6 alongside the existing matching Auth client. Initialize personal collections only when no cached expense book exists; validate account ownership and returned identity before caching without an outbox write. Never create replacement personal IDs locally.
+- First book initialization requires internet; subsequent purchase create/read uses Room. Expense upload remains unavailable and pending labels say so explicitly. No database schema change is needed for F07.
+- Keep draft state in an account-bound controller owned by AuthViewModel. Rotation/tab changes retain it; process death/logout does not. Saved records remain durable. Async account changes cancel work and suppress late UI results.
+- Save is guarded synchronously against duplicate taps; failed retries keep the operation ID. New field edits rotate the operation ID. Reuse F06 transactions and idempotency checks.
+- Form fields use stacked layouts and a lazy list for large text/keyboard reachability. F07 entry is uncategorized; date/book/payment selectors and optional notes are included. Future editing/filter/report cards retain their scope.
+
 ## F06b/F06c — December 8, 2026
 
 - User explicitly authorized continuing through C in one session. Added Room v2 via additive auto-migration; retained v1 exported schema and verified existing data/outbox preservation.
