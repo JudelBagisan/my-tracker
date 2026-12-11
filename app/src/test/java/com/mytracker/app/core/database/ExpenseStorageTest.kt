@@ -56,7 +56,7 @@ class ExpenseStorageTest {
             assertEquals(book, db.records().collections().single().id)
             assertEquals(op, db.records().pending().single().operationId)
             assertTrue(db.expenses().all().isEmpty())
-            assertEquals(2, db.openHelper.writableDatabase.version)
+            assertEquals(3, db.openHelper.writableDatabase.version)
         } finally { db.close() }
     }
 
@@ -151,6 +151,77 @@ class ExpenseStorageTest {
             assertEquals(3970L, saved.expense.total.centavos)
             assertEquals(listOf("Rice", "Fare"), saved.expense.items.map { it.name })
             assertTrue(saved.pending); assertEquals(1, calls); assertEquals(1, repo.pendingOperations().size)
+        } finally { storage.close(); scope.cancel() }
+    }
+
+    @Test fun deleteRestoreHistory() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val storage = AccountStorage(context,scope)
+        try {
+            val account=id(); val book=id()
+            storage.switchAccount(account); var repo=storage.repository(account)
+            repo.cacheCollections(listOf(LocalCollection(book,account,"expense_book","Personal",1)))
+            val original=purchase(book); val createOp=id(); val editOp=id(); val deleteOp=id()
+            repo.saveExpense(original,createOp)
+            val edited=Expense(original.id,original.bookId,original.date,original.items.map { it.copy(quantity=3) })
+            repo.saveExpense(edited,editOp)
+            assertEquals(37650L,repo.expenses().single().total.centavos)
+            repo.deleteExpense(original.id.value,deleteOp); repo.deleteExpense(original.id.value,deleteOp)
+            assertTrue(repo.expenses().isEmpty())
+            fails { repo.deleteExpense(original.id.value,id()) }
+            fails { repo.saveExpense(edited,deleteOp) }
+            assertEquals(listOf(createOp,editOp,deleteOp),repo.pendingOperations().map { it.operationId })
+            val old=repo
+            storage.close(); storage.switchAccount(account); repo=storage.repository(account)
+            fails { old.deleteExpense(original.id.value,id()) }
+            assertTrue(repo.expenses().isEmpty())
+            assertEquals("delete_expense",JSONObject(repo.pendingOperations().last().payload).getString("action"))
+            repo.saveExpense(edited,id()) // Undo restores the same record with a fresh operation.
+            repo.deleteExpense(original.id.value,deleteOp) // Old retry cannot delete the restored version.
+            storage.close(); storage.switchAccount(account); repo=storage.repository(account)
+            assertEquals(original.id,repo.expenses().single().id)
+            assertEquals(37650L,repo.expenses().single().total.centavos)
+            assertEquals(4,repo.pendingOperations().size)
+        } finally { storage.close(); scope.cancel() }
+    }
+
+    @Test fun upgradePreservesV2() = runBlocking {
+        val account=id(); val book=id(); val expense=id(); val item=id(); val operation=id()
+        val name="tracker-${AccountStorage.accountFileKey(account)}.db"
+        val file=context.getDatabasePath(name); file.parentFile!!.mkdirs()
+        val schema=JSONObject(File("schemas/com.mytracker.app.core.database.TrackerDatabase/2.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(file,null).use { db ->
+            val entities=schema.getJSONArray("entities")
+            for(i in 0 until entities.length()) {
+                val entity=entities.getJSONObject(i)
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}",entity.getString("tableName")))
+                val indices=entity.optJSONArray("indices") ?: org.json.JSONArray()
+                for(j in 0 until indices.length()) db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}",entity.getString("tableName")))
+            }
+            db.execSQL("INSERT INTO collections VALUES (?, ?, 'expense_book', 'Existing', 1, 1)",arrayOf(book,account))
+            db.execSQL("INSERT INTO expenses VALUES (?, ?, '2026-12-11', 'PHP', 'CASH', '', 5, 1)",arrayOf(expense,book))
+            db.execSQL("INSERT INTO expense_items VALUES (?, ?, ?, 0, 'Lunch', 12550, 2, NULL)",arrayOf(item,expense,book))
+            db.execSQL("INSERT INTO outbox VALUES (1, ?, ?, '{}', 1)",arrayOf(operation,book))
+            val setup=schema.getJSONArray("setupQueries")
+            for(i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.version=2
+        }
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default); val storage=AccountStorage(context,scope)
+        try {
+            storage.switchAccount(account); val repo=storage.repository(account)
+            val existing=repo.expenses().single()
+            assertEquals(expense,existing.id.value); assertEquals(item,existing.items.single().id.value)
+            assertEquals(25100L,existing.total.centavos)
+            repo.saveExpense(existing,id()); repo.deleteExpense(expense,id())
+            assertEquals(listOf(5L,5L),repo.pendingOperations().drop(1).map { JSONObject(it.payload).getLong("expected_revision") })
+            storage.close()
+            val db=Room.databaseBuilder(context,TrackerDatabase::class.java,name).build()
+            try {
+                val tombstone=db.expenses().expense(expense)!!
+                assertNotNull(tombstone.deletedAt); assertEquals(5L,tombstone.serverRevision)
+                assertEquals(item,db.expenses().items(expense).single().id)
+                assertTrue(db.expenses().all().isEmpty()); assertEquals(3,db.openHelper.writableDatabase.version)
+            } finally { db.close() }
         } finally { storage.close(); scope.cancel() }
     }
 }

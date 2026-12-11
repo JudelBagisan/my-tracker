@@ -1,15 +1,24 @@
 # Progress handoff
 
-Updated: December 8, 2026 (Asia/Manila).
+Updated: December 11, 2026 (Asia/Manila).
 
 **F03 accepted; F04 complete; F05 awaiting device check.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
+
+## F08/F09 implemented together; awaiting phone checks
+
+- User explicitly requested two features. Applied local Kotlin Patterns and Coroutines/Flow skills. Implemented edit/duplicate/delete/Undo and local date views/filters, stopping before F10. Details and phone script: `docs/expense-edit-filter.md`.
+- Room v3 adds nullable deletion markers without destructive migration. Edits retain identity; duplicates allocate new purchase/item IDs. Delete/Undo preserve ordered pending history and cached server revision. Retries reuse operation IDs; account closure clears temporary state.
+- Day/week/month/year/custom views, search, book/category/payment/contributor/amount filters, stable sorting and 20-row pagination. Category filters use matching-item subtotals; aggregates cover all results. Paging uses the loaded snapshot, not SQL paging. Only personal-owner contributors are available until sharing.
+- **51 tests passed**, zero failures/errors/skips: 8 account storage, 7 expense storage, 10 money/model, 3 auth contract, 9 auth ViewModel, 9 expense controller, 4 filter tests and 1 extended Compose interaction. Covers v1/v2 upgrades, edit/delete/restore/restart/history, duplicate identities, retry failures, leap dates/week boundaries, combined filters, subtotals and pagination.
+- Lint: **zero errors, 18 warnings** (16 dependency advisories, 2 unused resources) and 1 state-autoboxing hint. Signed build 8 assembled successfully. Log: `.tools/local-build-expense-edit-filter.log`.
+- No cloud schema/configuration changes. F05–F09 phone acceptance remains unreported. F10/F11 must chain server revisions through queued operations instead of blindly replaying their original base revisions.
 
 ## F07 implemented; awaiting phone checks
 
 - User requested F07. Added native Compose entry/list/details, date/book/payment selectors, exact live totals, validation, pending labels, ViewModel-owned draft state and duplicate-save protection.
 - Authenticated Postgrest setup calls the existing F04 RPC only when the local expense book is missing; validated server identities are cached without outbox edits. See `docs/expense-entry.md`.
 - Final verification passed **43 tests**, no skips: 8 account storage, 5 expense storage, 10 money/model, 3 auth contract, 9 auth ViewModel, 7 expense controller and 1 Compose interaction test. Lint has zero errors and 18 warnings (16 dependency advisories, 2 unused resources). Final log: `.tools/local-build-expense-entry-resumed.log`. This includes the account-handle acquisition guard after the interrupted run.
-- No cloud schema changes or expense synchronization. F05/F06 phone checks remain unreported. Stop before F08.
+- No cloud schema changes or expense synchronization. F05/F06 phone checks remain unreported. F08/F09 subsequently proceeded at the user's request.
 
 ## F06b/F06c delivered; phone update check pending
 
@@ -38,10 +47,10 @@ Updated: December 8, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK: `dist/my-tracker-dev-7.apk`, version `0.1.7-dev`, code 7, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
-- APK SHA-256: `6d188d541134a87e40cd21965b3b6d3855684e5be11867c4ec37c2e34b964397` (matches the generated checksum file).
+- Latest verified APK: `dist/my-tracker-dev-8.apk`, version `0.1.8-dev`, code 8, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
+- APK SHA-256: `554ea8b459a3711d849a1f6fd70ba6275dc721ada1f350694522596431cbd814` (matches the generated checksum file).
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 7 retains authentication and local preferences, adding expense entry/list/details. Pending-change logout confirmation can now be checked with user-entered test purchases.
+- Build 8 retains authentication and local preferences, adding local expense editing, duplication, deletion/Undo and filtered views. Pending-change logout confirmation can be checked with user-entered test purchases.
 - Calendar records, insights, sharing and cloud expense synchronization remain unavailable.
 - F07 makes no Supabase schema/configuration changes. The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting; local data is preserved.
 
@@ -66,11 +75,11 @@ Updated: December 8, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Record the user's build 7 phone checks. Next implementation is **F08: edit, duplicate and delete local expenses**. Preserve transactional outbox behavior and stable retry IDs, and add explicit delete confirmation/undo semantics. F07 connects the F04 personal-book RPC; real authenticated HTTP initialization still needs phone acceptance. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
+Record the user's build 8 phone checks. Next implementation is **F10: server synchronization contract**, optionally split into write/pull substeps. Preserve stable retry IDs, atomic whole-purchase writes, expected-revision checks, deletion history and durable pull pagination. F07 connects the F04 personal-book RPC; real authenticated HTTP initialization still needs phone acceptance. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **8 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
+The next distributed Android build number must be **9 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
 
 ## Environment and access
 

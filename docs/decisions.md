@@ -111,6 +111,15 @@
 - Host tests use short method names: Robolectric embeds them in temporary native SQLite paths, and Windows path/journal limits caused three initial fixture-open failures. Assertions and production database paths were not weakened to work around this.
 - Existing auth behavior may require a connection to restore an expired session; local durability does not bypass authentication. Expense UI, account-specific exports and cloud delivery remain later cards.
 
+## F08/F09 combined implementation — December 11, 2026
+
+- The user explicitly requested two features in one session. Implement F08 and F09 together using the Kotlin Patterns and Coroutines/Flow skills; stop before F10.
+- Preserve expense/item identity during edits; allocate new identities for duplicates. Keep drafts unsaved until explicit Save. Lock the book on edits and clear categories when moving a duplicate to another book.
+- Add nullable local deletion markers in Room v3. Keep prior outbox operations and items until future server acknowledgement. Latest-delete Undo is session-only and queues a fresh upsert. Stable operation IDs protect mutation retries; cached server revision is retained.
+- Period ranges are inclusive; weeks start Monday. Search selects purchases while category filters select item subtotals. Amount filters/sorting use the selected subtotal. Use arbitrary-precision centavos for totals across purchases.
+- Paginate the loaded snapshot at 20 rows per page. Database-level paging is deferred for larger histories. Contributor selection currently only covers personal owner records; no sharing capability is claimed.
+- No cloud schema/configuration changes or new dependencies. F05–F09 phone checks remain pending until reported; automated verification does not count as phone acceptance.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

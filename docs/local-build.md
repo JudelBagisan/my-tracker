@@ -30,7 +30,7 @@ From the project directory:
 .\scripts\build-local.ps1 -BuildNumber 8
 ```
 
-Build 7 is the current verified APK; use 8 or greater for the next phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
+Build 8 is the current verified APK; use 9 or greater for the next phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 

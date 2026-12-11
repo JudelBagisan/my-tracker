@@ -1,10 +1,10 @@
 # My Tracker
 
-Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session.
+Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-Current milestone: **F07 local expense entry — awaiting phone checks**. Add purchases with multiple items, select dates/books/payment methods, see exact PHP totals, and open saved purchase details. First-time personal-book setup requires internet; subsequent saves use local storage. Expenses show pending status because cloud synchronization is not implemented yet. See [expense entry and phone checks](docs/expense-entry.md).
+Current milestone: **F08/F09 local expense editing and filtered views**. Edit, duplicate, delete and undo purchases; browse date periods and combine search, categories, payment and amount filters. First-time personal-book setup requires internet; subsequent saves use local storage. Expenses show pending status because cloud synchronization is not implemented yet. See [feature details and phone checks](docs/expense-edit-filter.md).
 
-F07 passed **43 automated tests**, including a Compose entry/save/details interaction and actual offline Room reopen. F06's cloud schema previously passed 38 assertions. Detailed F05/F06/F07 phone acceptance remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
+Automated build results are recorded in [progress](docs/progress.md). F06's cloud schema previously passed 38 assertions. Detailed phone acceptance after F03 remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
 
 ## Build and test
 
@@ -29,4 +29,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Record F07 phone results, then continue with F08: edit, duplicate and delete local expenses. The app now calls the personal-book setup RPC when needed; expense synchronization remains scheduled separately.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Record build 8 phone results. The next implementation is F10: the server synchronization contract. The app calls the personal-book setup RPC when needed; expense synchronization remains scheduled separately.

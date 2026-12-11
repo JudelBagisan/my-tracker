@@ -18,14 +18,21 @@ class ExpenseControllerTest {
         var calls = 0
         var failSave = false
         var failLoad = false
+        var failDelete = false
+        val deletions = mutableListOf<String>()
         var gate: CompletableDeferred<Unit>? = null
         val operations = mutableListOf<String>()
         override suspend fun books(): List<LocalCollection> { if (failLoad) error("offline"); return listOf(book) }
         override suspend fun expenses() = rows
+        override suspend fun delete(id: String, operationId: String) {
+            deletions.add(operationId)
+            if (failDelete) error("disk failure")
+            rows = rows.filterNot { it.expense.id.value == id }
+        }
         override suspend fun save(expense: Expense, operationId: String) {
             calls++; operations.add(operationId); gate?.await()
             if (failSave) error("disk failure")
-            rows = listOf(SavedExpense(expense, true))
+            rows = rows.filterNot { it.expense.id == expense.id } + SavedExpense(expense, true)
         }
     }
     private fun fill(controller: ExpenseController) {
@@ -94,5 +101,47 @@ class ExpenseControllerTest {
         closed = false; controller.refresh(); advanceUntilIdle()
         assertEquals(source.book, controller.state.value.books.single())
         assertNull(controller.state.value.error)
+    }
+
+    @Test fun editAndDuplicatePreserveValuesButUseCorrectIdentities() = runTest {
+        val source = FakeSource(); val controller = ExpenseController(this)
+        controller.bind(source); advanceUntilIdle(); fill(controller)
+        val category = ExpenseCategory(ExpenseId(id()),ExpenseId(source.book.id),"Food")
+        controller.edit { it.copy(items=it.items.map { row -> row.copy(category=category) }) }
+        controller.save(); advanceUntilIdle()
+        val original = controller.state.value.saved.single().expense
+        controller.openExisting(false)
+        assertEquals(original.id.value,controller.state.value.draft!!.id)
+        assertTrue(controller.state.value.draft!!.editing)
+        controller.edit { it.copy(items=it.items.mapIndexed { index, row -> if(index==0) row.copy(quantity="3") else row }) }
+        controller.save(); advanceUntilIdle()
+        val edited = controller.state.value.saved.single().expense
+        assertEquals(5205L,edited.total.centavos); assertEquals(original.items.map { it.id },edited.items.map { it.id })
+        controller.openExisting(true)
+        val duplicate = controller.state.value.draft!!
+        assertFalse(duplicate.editing); assertNotEquals(edited.id.value,duplicate.id)
+        assertTrue(duplicate.items.none { item -> edited.items.any { it.id.value==item.id } })
+        assertEquals(listOf(category,category),duplicate.items.map { it.category })
+        assertEquals(2,source.calls) // Opening a duplicate is still only a draft.
+        controller.save(); advanceUntilIdle()
+        assertEquals(2,controller.state.value.saved.size); assertEquals(3,source.calls)
+    }
+
+    @Test fun deletionAndUndoRetrySafelyAndAccountSwitchClearsUndo() = runTest {
+        val source = FakeSource(); val controller = ExpenseController(this)
+        controller.bind(source); advanceUntilIdle(); fill(controller); controller.save(); advanceUntilIdle()
+        val original = controller.state.value.saved.single().expense
+        source.failDelete=true; controller.deleteSelected(); advanceUntilIdle()
+        assertEquals(1,controller.state.value.saved.size); assertNull(controller.state.value.undo)
+        source.failDelete=false; controller.deleteSelected(); controller.deleteSelected(); advanceUntilIdle()
+        assertTrue(controller.state.value.saved.isEmpty()); assertEquals(original.id,controller.state.value.undo!!.expense.id)
+        assertEquals(2,source.deletions.size); assertEquals(source.deletions[0],source.deletions[1])
+        source.failSave=true; controller.undoDelete(); advanceUntilIdle()
+        assertNotNull(controller.state.value.undo); assertNotNull(controller.state.value.error)
+        source.failSave=false; controller.undoDelete(); controller.undoDelete(); advanceUntilIdle()
+        assertNull(controller.state.value.undo); assertEquals(original.id,controller.state.value.saved.single().expense.id)
+        assertEquals(source.operations[1],source.operations[2])
+        controller.deleteSelected(); advanceUntilIdle(); controller.bind(FakeSource()); advanceUntilIdle()
+        assertNull(controller.state.value.undo); assertTrue(controller.state.value.saved.isEmpty())
     }
 }

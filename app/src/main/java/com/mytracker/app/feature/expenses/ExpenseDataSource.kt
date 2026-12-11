@@ -9,11 +9,12 @@ fun interface PersonalCollectionSource {
     suspend fun initializeCollections(accountId: String): List<LocalCollection>
 }
 
-data class SavedExpense(val expense: Expense, val pending: Boolean)
+data class SavedExpense(val expense: Expense, val pending: Boolean, val contributorId: String? = null)
 interface ExpenseDataSource {
     suspend fun books(): List<LocalCollection>
     suspend fun expenses(): List<SavedExpense>
     suspend fun save(expense: Expense, operationId: String)
+    suspend fun delete(id: String, operationId: String)
 }
 
 /** Acquire the account handle inside a guarded load, not inside the auth-state observer. */
@@ -22,6 +23,7 @@ class DeferredExpenseDataSource(factory: () -> ExpenseDataSource) : ExpenseDataS
     override suspend fun books() = source.books()
     override suspend fun expenses() = source.expenses()
     override suspend fun save(expense: Expense, operationId: String) = source.save(expense, operationId)
+    override suspend fun delete(id: String, operationId: String) = source.delete(id, operationId)
 }
 
 class LocalExpenseDataSource(
@@ -43,9 +45,10 @@ class LocalExpenseDataSource(
             val json = Json.parseToJsonElement(op.payload).jsonObject
             if (json["action"]?.jsonPrimitive?.content == "upsert_expense") json["id"]?.jsonPrimitive?.content else null
         }.toSet()
-        return local.expenses().map { SavedExpense(it, it.id.value in pending) }
+        return local.expenses().map { SavedExpense(it, it.id.value in pending, accountId) }
     }
     override suspend fun save(expense: Expense, operationId: String) = local.saveExpense(expense, operationId)
+    override suspend fun delete(id: String, operationId: String) = local.deleteExpense(id, operationId)
 }
 
 internal fun decodePersonalCollections(data: String, accountId: String): List<LocalCollection> {

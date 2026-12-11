@@ -76,7 +76,7 @@ internal abstract class TrackerDao {
 }
 
 @Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class, ItemRow::class],
-    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
+    version = 3, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 internal abstract class TrackerDatabase : RoomDatabase() {
     abstract fun records(): TrackerDao
     abstract fun expenses(): ExpenseDao

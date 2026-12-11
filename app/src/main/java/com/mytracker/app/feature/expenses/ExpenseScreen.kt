@@ -29,30 +29,37 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
     val selected = state.saved.firstOrNull { it.expense.id.value == state.selectedId }
     var dateOpen by rememberSaveable { mutableStateOf(false) }
     var discardOpen by rememberSaveable { mutableStateOf(false) }
+    var deleteOpen by rememberSaveable { mutableStateOf(false) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    val browsing = remember(state.saved, state.filter, state.page) { runCatching { browseExpenses(state.saved, state.filter, state.page) } }
+    val page = browsing.getOrNull()
     val listState = rememberLazyListState()
     val mode = draft?.let { "draft-${it.id}" } ?: selected?.let { "detail-${it.expense.id.value}" } ?: "list"
     var scrollMode by rememberSaveable { mutableStateOf(mode) }
-    LaunchedEffect(mode, state.error) {
-        if (scrollMode != mode || state.error != null) listState.scrollToItem(0)
+    var scrollPage by rememberSaveable { mutableStateOf(state.page) }
+    LaunchedEffect(mode, state.error, state.page) {
+        if (scrollMode != mode || state.error != null || scrollPage != state.page) listState.scrollToItem(0)
         scrollMode = mode
+        scrollPage = state.page
     }
     BackHandler(enabled = draft != null || selected != null) {
         if (draft != null) { if (!state.saving) discardOpen = true } else controller.show(null)
     }
     LazyColumn(modifier.imePadding(), state = listState, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text(if (draft != null) "New expense" else if (selected != null) "Expense details" else "Expenses",
+            Text(if (draft != null) { if (draft.editing) "Edit expense" else "New expense" } else if (selected != null) "Expense details" else "Expenses",
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         }
         state.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
         state.notice?.let { message -> item { Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+        if (state.undo != null && draft == null) item { OutlinedButton(onClick = controller::undoDelete, enabled = !state.saving) { Text("Undo delete") } }
         when {
             draft != null -> {
                 item {
                     TrackerCard {
-                        ChoiceField("Expense book", draft.bookId, state.books.map { it.id to it.name }, !state.saving) { id ->
-                            controller.edit { it.copy(bookId = id) }
+                        ChoiceField("Expense book", draft.bookId, state.books.map { it.id to it.name }, !state.saving && !draft.editing) { id ->
+                            controller.edit { it.copy(bookId = id, items = it.items.map { row -> row.copy(category = null) }) }
                         }
                         OutlinedButton(onClick = { dateOpen = true }, enabled = !state.saving) { Text("Date: ${draft.date}") }
                         Text("Enter the price of one item and its whole-number quantity. Amounts are in PHP.")
@@ -74,6 +81,13 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                             label = { Text("Quantity") }, singleLine = true, enabled = !state.saving, modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         val total = try { row.domain().total.decimalText() } catch (_: IllegalArgumentException) { null }
+                        val categories = (state.saved.flatMap { it.expense.items }.mapNotNull { it.category } +
+                            draft.items.mapNotNull { it.category }).filter { it.bookId.value == draft.bookId }
+                        val names = (listOf("Food", "Transport", "Bills", "Shopping", "Health", "Other") + categories.map { it.name }).distinct()
+                        ChoiceField("Category", row.category?.name.orEmpty(), listOf("" to "Uncategorized") + names.map { it to it }, !state.saving) { name ->
+                            change { it.copy(category = if (name.isEmpty()) null else categories.firstOrNull { c -> c.name == name } ?:
+                                ExpenseCategory(ExpenseId(java.util.UUID.nameUUIDFromBytes((draft.bookId + ":" + name).toByteArray(Charsets.UTF_8)).toString()), ExpenseId(draft.bookId), name)) }
+                        }
                         Text(if (total == null) "Complete this item to calculate its total." else "Item total: ₱$total")
                         if (draft.items.size > 1) TextButton(onClick = { controller.edit { d -> d.copy(items = d.items.filterNot { it.id == row.id }) } },
                             enabled = !state.saving) { Text("Remove item $number") }
@@ -109,6 +123,9 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                         Text(if (selected.pending) "Pending sync · saved on this phone" else "Saved on this phone")
                         Text("Payment: ${selected.expense.paymentMethod.name.replace('_',' ').lowercase()}")
                         if (selected.expense.note.isNotEmpty()) Text(selected.expense.note)
+                        OutlinedButton(onClick = { controller.openExisting(false) }, enabled = !state.saving) { Text("Edit expense") }
+                        OutlinedButton(onClick = { controller.openExisting(true) }, enabled = !state.saving) { Text("Duplicate expense") }
+                        TextButton(onClick = { deleteOpen = true }, enabled = !state.saving) { Text("Delete expense") }
                         TextButton(onClick = { controller.show(null) }) { Text("Back to expenses") }
                     }
                 }
@@ -117,31 +134,54 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                         Text(row.name, style = MaterialTheme.typography.titleMedium)
                         Text("${row.quantity} × ₱${row.unitPrice.decimalText()}")
                         Text("₱${row.total.decimalText()}")
+                        Text(row.category?.name ?: "Uncategorized")
                     }
                 }
             }
             else -> {
                 item {
-                    Text("Your local purchases, newest date first. Cloud synchronization is coming later.")
+                    Text("Your local purchases. Cloud synchronization is coming later.")
                     Button(onClick = controller::start, enabled = !state.loading && state.books.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Add expense") }
                     TextButton(onClick = controller::refresh, enabled = !state.loading) { Text("Refresh / retry") }
+                    OutlinedButton(onClick = { filtersOpen = !filtersOpen }) { Text(if (filtersOpen) "Hide filters" else "Filters and views") }
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else if (state.error == null && state.saved.isEmpty()) Text("No expenses yet. Add your first purchase.")
                 }
-                items(state.saved, key = { it.expense.id.value }) { saved ->
+                if (filtersOpen) item { ExpenseFilterControls(state, controller) }
+                item {
+                    if (browsing.isFailure) Text(browsing.exceptionOrNull()?.message ?: "Enter valid filter values.", color = MaterialTheme.colorScheme.error)
+                    else if (!state.loading && state.error == null && page != null) {
+                        Text("${page.count} matching purchases · ${if (state.filter.categoryId.isEmpty()) "Purchase total" else "Matching items total"}: ₱${page.totalText}")
+                        if (state.saved.isNotEmpty() && page.count == 0) Text("No expenses match these filters. Clear filters to see all purchases.")
+                    }
+                }
+                items(page?.rows.orEmpty(), key = { it.saved.expense.id.value }) { match ->
+                    val saved = match.saved
                     Card(onClick = { controller.show(saved.expense.id.value) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(saved.expense.items.first().name, style = MaterialTheme.typography.titleMedium)
                             Text("${saved.expense.date} · ${saved.expense.items.size} item(s)")
                             Text("₱${saved.expense.total.decimalText()}", style = MaterialTheme.typography.titleLarge)
+                            if (state.filter.categoryId.isNotEmpty()) Text("Matching items: ₱${match.matchingTotal.decimalText()}")
                             Text(if (saved.pending) "Pending sync · on this phone" else "On this phone")
                             Text("View details")
                         }
                     }
                 }
+                if (page != null && page.pages > 1) item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { controller.page(page.page - 1) }, enabled = page.page > 0) { Text("Previous") }
+                        Text("${page.page + 1} / ${page.pages}")
+                        OutlinedButton(onClick = { controller.page(page.page + 1) }, enabled = page.page + 1 < page.pages) { Text("Next") }
+                    }
+                }
             }
         }
     }
+    if (deleteOpen && selected != null) AlertDialog(onDismissRequest = { deleteOpen = false },
+        title = { Text("Delete this expense?") }, text = { Text("It will be removed from your list. Undo is available until another deletion or app close.") },
+        confirmButton = { TextButton(onClick = { deleteOpen = false; controller.deleteSelected() }, enabled = !state.saving) { Text("Confirm delete") } },
+        dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Keep expense") } })
     if (dateOpen && draft != null) {
         val picker = rememberDatePickerState(initialSelectedDateMillis = draft.date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(), yearRange = 1..9999)
         DatePickerDialog(onDismissRequest = { dateOpen = false }, confirmButton = {
@@ -158,7 +198,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun ChoiceField(label: String, value: String, choices: List<Pair<String,String>>, enabled: Boolean, select: (String) -> Unit) {
+internal fun ChoiceField(label: String, value: String, choices: List<Pair<String,String>>, enabled: Boolean, select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {

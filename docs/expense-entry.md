@@ -23,7 +23,7 @@ Only personal-book setup reaches the cloud in F07. Expenses are not uploaded. Pe
 ## Scope boundaries
 
 - F07 provides local create/read with uncategorized item entry. Category assignment, richer filters and category editing are separate follow-up work.
-- Expense edit, duplicate and delete remain F08. Period filters and reports remain later cards.
+- Expense edit, duplicate and delete shipped in F08; period filters shipped in F09. See [the combined update](expense-edit-filter.md). Charts remain a later card.
 - List totals are per purchase; there is no misleading all-time/monthly aggregate.
 - Dates are `LocalDate`. The Material date picker's UTC midnight representation is converted in UTC, avoiding date shifts from device timezone offsets; new drafts default to the date in Asia/Manila.
 - No new Supabase schema or permission changes are introduced.

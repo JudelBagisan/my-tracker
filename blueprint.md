@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: F07 local create/read implemented; all 43 automated tests passed on December 8, 2026. Phone acceptance remains pending for F05–F07. F01 uses the approved local-build alternative. See `docs/progress.md`.
+Status: F08/F09 local expense editing and filtered views implemented together at the user's request; all 51 automated tests passed on December 11, 2026. Phone acceptance remains pending for F05–F09. F01 uses the approved local-build alternative. See `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** Do not automatically implement the next card.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** A user-requested batch overrides this default; the December 11 session covers F08 and F09 only. Do not automatically implement the next card.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -366,7 +366,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F08 — Edit, duplicate, and delete local expenses
 
-- Status: pending
+- Status: awaiting_device_check
+- Implemented: identity-preserving edits, new-identity duplicates, confirmed deletion and session-only Undo, Room v3 deletion markers and transactional queued operations. Retry, restart and v1/v2 migration checks passed in build 8. See `docs/expense-edit-filter.md`.
 - Depends on: F07.
 - Scope: editing item rows, duplicating a purchase as a new record, delete confirmation/undo behavior, and queued operations.
 - Acceptance: edits recalculate totals; duplicate gets a new identity; delete does not lose required sync history; unsynced create-then-delete is handled consistently.
@@ -374,7 +375,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F09 — Expense views and filters
 
-- Status: pending
+- Status: awaiting_device_check
+- Implemented: inclusive periods, combined filters, exact category subtotals, sorting and 20-row snapshot pagination. Personal-owner contributor selection is available; sharing remains future work. Database-level paging is deferred. All 51 Android tests passed with zero lint errors; phone checks remain pending.
 - Depends on: F08.
 - Scope: day/week/month/year/custom ranges, search, category/payment/amount/book/contributor filters, sorting, and paginated lists.
 - Acceptance: date boundaries and combined filters are correct; mixed-category purchases show accurate matching subtotals; empty results are distinguishable from errors.

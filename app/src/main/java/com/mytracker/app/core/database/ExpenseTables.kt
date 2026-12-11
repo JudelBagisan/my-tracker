@@ -14,6 +14,7 @@ internal data class ExpenseRow(
     @PrimaryKey val id: String, val bookId: String, val date: String,
     val currency: String, val paymentMethod: String, val note: String,
     val serverRevision: Long?, val localRevision: Long,
+    @ColumnInfo(defaultValue = "NULL") val deletedAt: Long? = null,
 )
 
 @Entity(tableName = "expense_items", foreignKeys = [
@@ -30,7 +31,7 @@ internal data class ItemRow(
 
 @Dao
 internal interface ExpenseDao {
-    @Query("SELECT * FROM expenses ORDER BY date DESC, id") suspend fun all(): List<ExpenseRow>
+    @Query("SELECT * FROM expenses WHERE deletedAt IS NULL ORDER BY date DESC, id") suspend fun all(): List<ExpenseRow>
     @Query("SELECT * FROM expenses WHERE id = :id") suspend fun expense(id: String): ExpenseRow?
     @Query("SELECT * FROM expense_items WHERE expenseId = :id ORDER BY position") suspend fun items(id: String): List<ItemRow>
     @Query("SELECT * FROM expense_categories WHERE id = :id") suspend fun category(id: String): CategoryRow?

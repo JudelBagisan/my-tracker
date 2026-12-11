@@ -154,12 +154,13 @@ class AccountStorage(
         suspend fun saveExpense(expense: Expense, operationId: String, expectedRevision: Long? = null) = access { session ->
             require(UUID.fromString(operationId).toString() == operationId)
             require(expectedRevision == null || expectedRevision > 0)
+            val baseRevision = expectedRevision ?: session.database.expenses().expense(expense.id.value)?.serverRevision
             val payload = buildJsonObject {
                 put("version", 1); put("action", "upsert_expense")
                 put("id", expense.id.value); put("book_id", expense.bookId.value)
                 put("date", expense.date.toString()); put("currency", expense.currency.name)
                 put("payment_method", expense.paymentMethod.name); put("note", expense.note)
-                put("expected_revision", expectedRevision)
+                put("expected_revision", baseRevision)
                 put("items", buildJsonArray { expense.items.forEach { item -> add(buildJsonObject {
                     put("id", item.id.value); put("name", item.name)
                     put("unit_price_centavos", item.unitPrice.centavos); put("quantity", item.quantity)
@@ -184,12 +185,38 @@ class AccountStorage(
                     if (stored == null) dao.addCategory(row) else require(stored == row) { "Category snapshot has changed" }
                 }
                 dao.putExpense(ExpenseRow(expense.id.value, book.id, expense.date.toString(), "PHP",
-                    expense.paymentMethod.name, expense.note, expectedRevision,
+                    expense.paymentMethod.name, expense.note, baseRevision,
                     Math.addExact(previous?.localRevision ?: 0L, 1L)))
                 dao.removeItems(expense.id.value)
                 dao.addItems(expense.items.mapIndexed { index, item -> ItemRow(item.id.value, expense.id.value,
                     book.id, index, item.name, item.unitPrice.centavos, item.quantity, item.category?.id?.value) })
                 records.enqueue(PendingOperation(operationId = operationId, recordId = book.id,
+                    payload = payload, createdAtMillis = System.currentTimeMillis()))
+            }
+        }
+
+        /** Keep a tombstone, items and all prior operations until the future sync protocol acknowledges them. */
+        suspend fun deleteExpense(id: String, operationId: String) = access { session ->
+            require(UUID.fromString(id).toString() == id)
+            require(UUID.fromString(operationId).toString() == operationId)
+            session.database.withTransaction {
+                val dao = session.database.expenses()
+                val row = checkNotNull(dao.expense(id)) { "Expense is missing" }
+                val records = session.database.records()
+                val book = checkNotNull(records.collection(row.bookId))
+                require(book.ownerId == session.accountId && book.kind == "expense_book")
+                val payload = buildJsonObject {
+                    put("version", 1); put("action", "delete_expense"); put("id", id)
+                    put("book_id", row.bookId); put("expected_revision", row.serverRevision)
+                }.toString()
+                val prior = records.operation(operationId)
+                if (prior != null) {
+                    check(prior.recordId == row.bookId && prior.payload == payload) { "Operation ID reused" }
+                    return@withTransaction
+                }
+                check(row.deletedAt == null) { "Expense is already deleted" }
+                dao.putExpense(row.copy(deletedAt = System.currentTimeMillis(), localRevision = Math.addExact(row.localRevision, 1)))
+                records.enqueue(PendingOperation(operationId = operationId, recordId = row.bookId,
                     payload = payload, createdAtMillis = System.currentTimeMillis()))
             }
         }

@@ -31,6 +31,7 @@ class ExpenseScreenTest {
                 override suspend fun books() = listOf(LocalCollection(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "expense_book", "Personal expenses", 1))
                 override suspend fun expenses() = emptyList<SavedExpense>()
                 override suspend fun save(expense: Expense, operationId: String) { writes++ }
+                override suspend fun delete(id: String, operationId: String) = Unit
             })
         }
         compose.waitForIdle()
@@ -50,5 +51,33 @@ class ExpenseScreenTest {
         compose.onNodeWithText("Back to expenses").performClick()
         compose.onNodeWithText("Lunch").assertExists()
         compose.runOnIdle { assertEquals(1,writes) }
+
+        compose.onNodeWithText("Lunch").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Edit expense"))
+        compose.onNodeWithText("Edit expense").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Quantity"))
+        compose.onNodeWithText("Quantity").performTextReplacement("3")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save expense"))
+        compose.onNodeWithText("Grand total: ₱376.50").assertExists()
+        compose.onNodeWithText("Save expense").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Delete expense"))
+        compose.onNodeWithText("Delete expense").performClick()
+        compose.onNodeWithText("Keep expense").performClick()
+        compose.onNodeWithText("Delete expense").performClick()
+        compose.onNodeWithText("Confirm delete").performClick()
+        compose.onNodeWithText("No expenses yet. Add your first purchase.").assertExists()
+        compose.onNodeWithText("Undo delete").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Back to expenses"))
+        compose.onNodeWithText("Back to expenses").performClick()
+        compose.onNodeWithText("Filters and views").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Search items or notes"))
+        compose.onNodeWithText("Search items or notes").performTextInput("missing")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("No expenses match these filters. Clear filters to see all purchases."))
+        compose.onNodeWithText("No expenses match these filters. Clear filters to see all purchases.").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Clear filters"))
+        compose.onNodeWithText("Clear filters").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Lunch"))
+        compose.onNodeWithText("Lunch").assertExists()
+        compose.runOnIdle { assertEquals(3,writes) }
     }
 }

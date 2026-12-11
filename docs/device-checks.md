@@ -86,3 +86,16 @@ Build 7 passed all 43 automated tests, lint with zero errors, assembly and signi
 | Invalid fields retain the draft and show a clear error | 7 | Pending phone test |
 | Rotation/tab switch retain draft; date picker, keyboard and large text remain usable | 7 | Pending phone test |
 | Stay signed in preserves pending expenses when logout is requested | 7 | Pending phone test |
+
+## F08/F09 editing and filtering — build 8
+
+All 51 automated tests passed; lint had zero errors, with assembly and existing-key signature verification successful. The extended Compose test exercises create, edit, cancel/confirm deletion, Undo, empty search and clear filters. File-backed fixtures verify both older Room versions upgrade without losing purchases or pending history. Physical phone acceptance remains pending. Follow [the exact test script](expense-edit-filter.md).
+
+| Check | Build/run | Result |
+|---|---|---|
+| Update without uninstalling; existing expenses/preferences survive | 8 | Pending phone test |
+| Edit totals and duplicate identity; persist after reopen | 8 | Pending phone test |
+| Cancel/confirm deletion, Undo, and deletion persistence after process restart | 8 | Pending phone test |
+| Category subtotal versus purchase total; combined search/payment/amount filters | 8 | Pending phone test |
+| Inclusive period boundaries, empty/error distinction, sort and pagination | 8 | Pending phone test |
+| Keyboard scrolling, rotation, large text, account isolation | 8 | Pending phone test |
