@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.mytracker.app.core.expense.*
-import java.time.LocalDate
+import kotlinx.serialization.json.JsonArray
 import com.mytracker.app.AppDestination
 import java.io.File
 import java.security.MessageDigest
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
@@ -44,6 +43,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.mytracker.app.core.sync.UploadQueue
 import com.mytracker.app.core.sync.UploadReceipt
+
+class PurchaseChanged : IllegalStateException()
 
 /** One active, account-bound handle. Old handles fail closed after switch/logout. */
 class AccountStorage(
@@ -134,21 +135,25 @@ class AccountStorage(
 
         suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
         suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
-        override suspend fun head() = access { it.database.records().head() }
-        internal fun pendingIds() = flow {
-            emitAll(access { it.database.records().observePayloads() })
-        }.map { payloads ->
-            payloads.mapNotNull { body ->
-                val json = Json.parseToJsonElement(body).jsonObject
-                if (json["action"]?.jsonPrimitive?.content == "upsert_expense")
-                    json["id"]?.jsonPrimitive?.content else null
-            }.toSet()
+        override suspend fun head() = access { it.database.records().nextUpload() }
+        internal fun changes() = flow {
+            emitAll(access { it.database.records().observeChanges() })
         }.flowOn(Dispatchers.IO)
+
+        internal suspend fun ledger() = access { it.database.ledger() }
+        internal suspend fun hasConflicts() = access { it.database.records().conflicts().isNotEmpty() }
+        internal suspend fun position(book: String) = access { it.database.records().position(book) ?: 0L }
+        internal suspend fun restart() = access { it.database.records().restart() }
+        internal suspend fun applyPage(book: String, after: Long, page: JsonArray) = access {
+            it.database.applyPage(it.accountId, book, after, page)
+        }
+        internal suspend fun resolve(review: ExpenseConflict, choice: Resolution) =
+            access { it.database.resolveConflict(review, choice) }
 
         override suspend fun acknowledge(operation: PendingOperation, receipt: UploadReceipt) = access { session ->
             session.database.withTransaction {
                 val records = session.database.records()
-                check(records.head() == operation)
+                check(records.nextUpload() == operation)
                 val payload = Json.parseToJsonElement(operation.payload).jsonObject
                 check(receipt.operationId == operation.operationId && receipt.bookId == operation.recordId &&
                     receipt.expenseId == payload.getValue("id").jsonPrimitive.content)
@@ -190,22 +195,13 @@ class AccountStorage(
         suspend fun expenses(): List<Expense> = access { session ->
             session.database.withTransaction {
                 val dao = session.database.expenses()
-                dao.all().map { row ->
-                    check(row.currency == "PHP") { "Unsupported stored currency" }
-                    Expense(ExpenseId(row.id), ExpenseId(row.bookId), LocalDate.parse(row.date),
-                        dao.items(row.id).map { item ->
-                            val category = item.categoryId?.let { id ->
-                                val stored = checkNotNull(dao.category(id))
-                                ExpenseCategory(ExpenseId(stored.id), ExpenseId(stored.bookId), stored.name)
-                            }
-                            ExpenseItem(ExpenseId(item.id), item.name, PhpMoney(item.unitPriceCentavos), item.quantity, category)
-                        }, PaymentMethod.valueOf(row.paymentMethod), row.note)
-                }
+                dao.all().map { dao.readPurchase(it) }
             }
         }
 
         /** Purchase + items + category snapshots + outbox are one atomic local change. */
-        suspend fun saveExpense(expense: Expense, operationId: String, expectedRevision: Long? = null) = access { session ->
+        suspend fun saveExpense(expense: Expense, operationId: String, expectedRevision: Long? = null,
+            localVersion: Long? = null) = access { session ->
             require(UUID.fromString(operationId).toString() == operationId)
             require(expectedRevision == null || expectedRevision > 0)
             val baseRevision = expectedRevision ?: session.database.expenses().expense(expense.id.value)?.serverRevision
@@ -233,24 +229,15 @@ class AccountStorage(
                 val dao = session.database.expenses()
                 val previous = dao.expense(expense.id.value)
                 require(previous == null || previous.bookId == book.id) { "Expense cannot move between books" }
-                expense.items.mapNotNull { it.category }.forEach { category ->
-                    val row = CategoryRow(category.id.value, book.id, category.name)
-                    val stored = dao.category(row.id)
-                    if (stored == null) dao.addCategory(row) else require(stored == row) { "Category snapshot has changed" }
-                }
-                dao.putExpense(ExpenseRow(expense.id.value, book.id, expense.date.toString(), "PHP",
-                    expense.paymentMethod.name, expense.note, baseRevision,
-                    Math.addExact(previous?.localRevision ?: 0L, 1L)))
-                dao.removeItems(expense.id.value)
-                dao.addItems(expense.items.mapIndexed { index, item -> ItemRow(item.id.value, expense.id.value,
-                    book.id, index, item.name, item.unitPrice.centavos, item.quantity, item.category?.id?.value) })
+                if (localVersion != null && previous?.localRevision != localVersion) throw PurchaseChanged()
+                dao.storePurchase(expense, baseRevision, Math.addExact(previous?.localRevision ?: 0L, 1L))
                 records.enqueue(PendingOperation(operationId = operationId, recordId = book.id,
                     payload = payload, createdAtMillis = System.currentTimeMillis()))
             }
         }
 
         /** Keep a tombstone, items and all prior operations until the future sync protocol acknowledges them. */
-        suspend fun deleteExpense(id: String, operationId: String) = access { session ->
+        suspend fun deleteExpense(id: String, operationId: String, localVersion: Long? = null) = access { session ->
             require(UUID.fromString(id).toString() == id)
             require(UUID.fromString(operationId).toString() == operationId)
             session.database.withTransaction {
@@ -268,6 +255,7 @@ class AccountStorage(
                     check(prior.recordId == row.bookId && prior.payload == payload) { "Operation ID reused" }
                     return@withTransaction
                 }
+                if (localVersion != null && row.localRevision != localVersion) throw PurchaseChanged()
                 check(row.deletedAt == null) { "Expense is already deleted" }
                 dao.putExpense(row.copy(deletedAt = System.currentTimeMillis(), localRevision = Math.addExact(row.localRevision, 1)))
                 records.enqueue(PendingOperation(operationId = operationId, recordId = row.bookId,

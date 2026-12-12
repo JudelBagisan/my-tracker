@@ -1,6 +1,9 @@
 package com.mytracker.app.feature.expenses
 
 import com.mytracker.app.core.database.LocalCollection
+import com.mytracker.app.core.database.ExpenseConflict
+import com.mytracker.app.core.database.Resolution
+import com.mytracker.app.core.database.PurchaseChanged
 import com.mytracker.app.core.expense.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,7 +23,7 @@ data class ExpenseDraft(
     val bookId: String, val date: LocalDate = LocalDate.now(ZoneId.of("Asia/Manila")),
     val items: List<ItemInput> = listOf(ItemInput()), val note: String = "",
     val payment: PaymentMethod = PaymentMethod.UNSPECIFIED,
-    val editing: Boolean = false,
+    val editing: Boolean = false, val version: Long? = null,
 ) {
     fun domain() = Expense(ExpenseId(id), ExpenseId(bookId), date, items.map { it.domain() }, payment, note)
 }
@@ -28,6 +31,8 @@ data class ExpenseUiState(
     val loading: Boolean = false, val saving: Boolean = false, val books: List<LocalCollection> = emptyList(),
     val saved: List<SavedExpense> = emptyList(), val draft: ExpenseDraft? = null,
     val selectedId: String? = null, val error: String? = null, val notice: String? = null,
+    val conflicts: List<ExpenseConflict> = emptyList(), val staleDraft: Boolean = false,
+    val syncMessage: String? = null,
     val filter: ExpenseFilter = ExpenseFilter(), val page: Int = 0, val undo: SavedExpense? = null,
 )
 
@@ -39,6 +44,7 @@ class ExpenseController(private val scope: CoroutineScope) {
     private var task: Job? = null
     private var pendingTask: Job? = null
     private var generation = 0
+    private var snapshotNumber = 0
     private var deleteAttempt: Pair<String, String>? = null
     private var undoAttempt: String? = null
 
@@ -49,14 +55,16 @@ class ExpenseController(private val scope: CoroutineScope) {
             refresh()
             val epoch = generation
             pendingTask = scope.launch {
-                value.pendingIds().catch { error ->
+                value.changes().catch { error ->
                     if (error is CancellationException) throw error
                     // Refresh reloads the local state if the handle closed during a switch.
-                }.collect { ids ->
-                    if (generation == epoch) mutableState.update { current ->
-                        current.copy(saved = current.saved.map { row ->
-                            row.copy(pending = row.expense.id.value in ids)
-                        })
+                }.collect { snapshot ->
+                    if (generation == epoch) {
+                        snapshotNumber++
+                        mutableState.update { current ->
+                            current.copy(saved = snapshot.saved, conflicts = snapshot.conflicts, books = snapshot.books,
+                                error = if (snapshot.books.isNotEmpty() && current.books.isEmpty()) null else current.error)
+                        }
                     }
                 }
             }
@@ -66,11 +74,13 @@ class ExpenseController(private val scope: CoroutineScope) {
         val bound = source ?: return
         if (state.value.loading || state.value.saving) return
         val epoch = generation
-        mutableState.update { it.copy(loading = true, error = null) }
+        val before = snapshotNumber
+        mutableState.update { it.copy(loading = true, error = null, syncMessage = null) }
         task = scope.launch {
             try {
                 val books = bound.books(); val saved = bound.expenses()
-                if (epoch == generation) mutableState.update { it.copy(books = books, saved = saved) }
+                if (epoch == generation && (snapshotNumber == before || state.value.books.isEmpty()))
+                    mutableState.update { it.copy(books = books, saved = saved) }
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
                 if (epoch == generation) mutableState.update { it.copy(error =
@@ -90,13 +100,59 @@ class ExpenseController(private val scope: CoroutineScope) {
     }
     fun openExisting(duplicate: Boolean) {
         if (state.value.saving || state.value.loading) return
-        val existing = state.value.saved.firstOrNull { it.expense.id.value == state.value.selectedId }?.expense ?: return
+        val row = state.value.saved.firstOrNull { it.expense.id.value == state.value.selectedId } ?: return
+        startEdit(row.expense, row.version, duplicate)
+    }
+
+    fun editConflict(review: ExpenseConflict) {
+        if (!state.value.saving && !state.value.loading) startEdit(review.phone, review.phoneVersion, false)
+    }
+
+    private fun startEdit(existing: Expense, version: Long?, duplicate: Boolean) {
         val draft = ExpenseDraft(id = if (duplicate) UUID.randomUUID().toString() else existing.id.value,
             bookId = existing.bookId.value, date = existing.date, note = existing.note, payment = existing.paymentMethod,
-            editing = !duplicate, items = existing.items.map { ItemInput(
+            editing = !duplicate, version = if (duplicate) null else version, items = existing.items.map { ItemInput(
                 if (duplicate) UUID.randomUUID().toString() else it.id.value, it.name, it.unitPrice.decimalText(), it.quantity.toString(), it.category) })
         mutableState.update { it.copy(draft = draft, selectedId = null, error = null, notice = null) }
     }
+    fun saveAsCopy() {
+        val draft = state.value.draft ?: return
+        if (state.value.staleDraft && !state.value.saving) {
+            val copy = draft.copy(id = UUID.randomUUID().toString(), editing = false, version = null,
+                operationId = UUID.randomUUID().toString(), items = draft.items.map { it.copy(id = UUID.randomUUID().toString()) })
+            mutableState.update { it.copy(staleDraft = false, draft = copy, error = null) }
+        }
+    }
+
+    fun clearSyncMessage() = mutableState.update { it.copy(syncMessage = null) }
+
+    fun restartSync() = updateSync { bound ->
+        bound.restart()
+        "Full sync requested."
+    }
+
+    fun resolve(review: ExpenseConflict, choice: Resolution) = updateSync { bound ->
+        if (!bound.resolve(review, choice)) return@updateSync "This expense changed. Review both copies again."
+        mutableState.update { it.copy(undo = it.undo?.takeUnless { row -> row.expense.id == review.phone.id }) }
+        if (choice == Resolution.CLOUD) "Cloud copy kept." else "Phone copy queued for sync."
+    }
+
+    private fun updateSync(action: suspend (ExpenseDataSource) -> String) {
+        val bound = source ?: return
+        if (state.value.loading || state.value.saving) return
+        val epoch = generation
+        mutableState.update { it.copy(saving = true, error = null, syncMessage = null) }
+        task = scope.launch {
+            try {
+                val message = action(bound)
+                if (epoch == generation) mutableState.update { it.copy(syncMessage = message) }
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: Exception) {
+                if (epoch == generation) mutableState.update { it.copy(error = "Could not update sync. Try again.") }
+            } finally { if (epoch == generation) mutableState.update { it.copy(saving = false) } }
+        }
+    }
+
     fun filter(value: ExpenseFilter) { mutableState.update { it.copy(filter = value, page = 0) } }
     fun page(value: Int) { mutableState.update { it.copy(page = value.coerceAtLeast(0)) } }
     fun deleteSelected() {
@@ -110,7 +166,7 @@ class ExpenseController(private val scope: CoroutineScope) {
         mutableState.update { it.copy(saving = true, error = null) }
         task = scope.launch {
             try {
-                bound.delete(deleted.expense.id.value, operation)
+                bound.deleteChecked(deleted.expense.id.value, operation, deleted.version)
                 if (epoch == generation) { deleteAttempt = null; undoAttempt = null }
                 if (epoch == generation) mutableState.update { it.copy(saved = it.saved.filterNot { row -> row.expense.id == deleted.expense.id },
                     selectedId = null, undo = deleted, notice = "Expense deleted. Undo is available until another deletion or app close.") }
@@ -128,17 +184,22 @@ class ExpenseController(private val scope: CoroutineScope) {
         mutableState.update { it.copy(saving = true, error = null) }
         task = scope.launch {
             try {
-                bound.save(deleted.expense, operation)
+                bound.saveChecked(deleted.expense, operation, deleted.version?.plus(1))
                 if (epoch == generation) undoAttempt = null
-                if (epoch == generation) mutableState.update { it.copy(saved = it.saved.filterNot { row -> row.expense.id == deleted.expense.id } + deleted.copy(pending = true),
+                if (epoch == generation) mutableState.update { it.copy(saved = it.saved.filterNot { row -> row.expense.id == deleted.expense.id } + deleted.copy(pending = true, version = deleted.version?.plus(2)),
                     undo = null, selectedId = deleted.expense.id.value, notice = "Expense restored on this phone.") }
             } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: PurchaseChanged) {
+                if (epoch == generation) {
+                    startEdit(deleted.expense, null, true)
+                    mutableState.update { it.copy(undo = null, error = "The original changed. Review and save a separate copy.") }
+                }
             } catch (_: Exception) { if (epoch == generation) mutableState.update { it.copy(error = "Could not restore. Try Undo again.") }
             } finally { if (epoch == generation) mutableState.update { it.copy(saving = false) } }
         }
     }
-    fun show(id: String?) { mutableState.update { it.copy(selectedId = id, error = null) } }
-    fun discard() { if (!state.value.saving) mutableState.update { it.copy(draft = null, error = null) } }
+    fun show(id: String?) { mutableState.update { it.copy(selectedId = id, error = null, syncMessage = null) } }
+    fun discard() { if (!state.value.saving) mutableState.update { it.copy(draft = null, error = null, staleDraft = false) } }
     fun save() {
         if (state.value.saving || state.value.loading) return
         val draft = state.value.draft ?: return
@@ -151,14 +212,18 @@ class ExpenseController(private val scope: CoroutineScope) {
         mutableState.update { it.copy(saving = true, error = null) } // Synchronous duplicate-tap guard.
         task = scope.launch {
             try {
-                bound.save(expense, draft.operationId)
+                bound.saveChecked(expense, draft.operationId, draft.version)
                 if (epoch == generation) mutableState.update { current -> current.copy(
                     draft = null, selectedId = expense.id.value,
                     saved = (current.saved.filterNot { it.expense.id == expense.id } + SavedExpense(expense, true,
-                        current.books.firstOrNull { it.id == expense.bookId.value }?.ownerId))
+                        current.books.firstOrNull { it.id == expense.bookId.value }?.ownerId, (draft.version ?: 0L) + 1))
                         .sortedWith(compareByDescending<SavedExpense> { it.expense.date }.thenBy { it.expense.id.value }),
                     notice = "Saved on this phone.") }
             } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: PurchaseChanged) {
+                if (epoch == generation) mutableState.update {
+                    it.copy(staleDraft = true, error = "This purchase changed while you were editing. Save a copy to keep your draft.")
+                }
             } catch (_: Exception) {
                 if (epoch == generation) mutableState.update { it.copy(error = "Could not save. Your draft is kept; try again.") }
             } finally { if (epoch == generation) mutableState.update { it.copy(saving = false) } }

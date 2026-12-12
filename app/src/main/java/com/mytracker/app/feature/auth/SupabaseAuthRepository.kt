@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.mytracker.app.core.sync.UploadRemote
+import com.mytracker.app.core.sync.DownloadRemote
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
@@ -33,7 +34,7 @@ import kotlinx.serialization.json.*
 class SupabaseAuthRepository(
     private val store: EncryptedAuthStore,
     private val scope: CoroutineScope,
-) : AuthRepository, PersonalCollectionSource, UploadRemote {
+) : AuthRepository, PersonalCollectionSource, UploadRemote, DownloadRemote {
     private val client = if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
             defaultLogLevel = LogLevel.NONE
@@ -88,6 +89,18 @@ class SupabaseAuthRepository(
         val response = checkNotNull(client).postgrest.rpc("apply_expense", arguments).data
         check(canUpload(account))
         return Json.parseToJsonElement(response).jsonObject
+    }
+
+    override suspend fun pull(account: String, book: String, after: Long, limit: Int): JsonArray {
+        check(canUpload(account))
+        val args = buildJsonObject {
+            put("p_book", book)
+            put("p_after", after)
+            put("p_limit", limit)
+        }
+        val response = checkNotNull(client).postgrest.rpc("pull_expenses", args).data
+        check(canUpload(account))
+        return Json.parseToJsonElement(response).jsonArray
     }
 
     private fun observeSession() {

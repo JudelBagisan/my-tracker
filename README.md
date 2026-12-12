@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-**F10 and F11 add expense uploads.** Existing pending purchases and new offline changes upload automatically to the configured Supabase project when connected and signed in. Open Expenses or Settings to check status and retry. Downloads are planned for F12. Signing out clears the phone's copy, which this version cannot download again. See [sync behavior and phone checks](docs/expense-sync.md).
+**Build 11 adds two-way sync for personal expenses.** Sign in online to download synced purchases. Offline changes upload when connected. Open Expenses to review competing edits, retry a sync or download the full history again. Unsynced purchases can still be lost if you discard them at sign-out. See [sync behavior and phone checks](docs/expense-sync.md).
 
 Automated build results are recorded in [progress](docs/progress.md). F06's cloud schema previously passed 38 assertions. Detailed phone acceptance after F03 remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
 
@@ -20,7 +20,7 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 10
+.\scripts\build-local.ps1 -BuildNumber 11
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
@@ -29,4 +29,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the [sync contract](docs/expense-sync.md). The next feature is F12, Android downloads and catch-up.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the [sync contract](docs/expense-sync.md). The next feature is F14, the expense dashboard.

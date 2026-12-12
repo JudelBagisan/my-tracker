@@ -124,3 +124,18 @@ Follow the [Redmi 10C upload checks](expense-sync.md). Installing this update sc
 | Retry after interruption creates no duplicate purchase | Pending phone test |
 | Upload status, manual retry and sign-out warning | Pending phone test |
 | Account switch cancels the previous account’s work | Pending phone test |
+
+## F12 and F13 — build 11
+
+Use [the two-device script](expense-sync.md#redmi-10c-review) with one personal account and test purchases. Skip the second installation checks if only the Redmi 10C is available. Keep those results pending.
+
+| Check | Result |
+|---|---|
+| Install over build 10 and preserve the offline queue | Pending phone test |
+| Refresh downloads complete purchases on a second installation | Pending phone test |
+| Offline changes sync on reconnect and a warm return checks for changes | Pending phone test |
+| Interrupted sync resumes and a full replay respects deletions | Pending phone test |
+| Competing edits and deletions survive restart and cancel | Pending phone test |
+| Manual edits and confirmed choices converge across phones | Pending phone test |
+| A newer edit during review requires another decision | Pending phone test |
+| TalkBack, keyboard, large text and dark theme in review | Pending phone test |

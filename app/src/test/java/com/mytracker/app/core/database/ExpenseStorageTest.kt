@@ -56,7 +56,7 @@ class ExpenseStorageTest {
             assertEquals(book, db.records().collections().single().id)
             assertEquals(op, db.records().pending().single().operationId)
             assertTrue(db.expenses().all().isEmpty())
-            assertEquals(3, db.openHelper.writableDatabase.version)
+            assertEquals(4, db.openHelper.writableDatabase.version)
         } finally { db.close() }
     }
 
@@ -185,11 +185,14 @@ class ExpenseStorageTest {
         } finally { storage.close(); scope.cancel() }
     }
 
-    @Test fun upgradePreservesV2() = runBlocking {
+    @Test fun upgradePreservesV2() = upgradeWithPurchase(2)
+    @Test fun upgradePreservesV3() = upgradeWithPurchase(3)
+
+    private fun upgradeWithPurchase(version: Int) = runBlocking {
         val account=id(); val book=id(); val expense=id(); val item=id(); val operation=id()
         val name="tracker-${AccountStorage.accountFileKey(account)}.db"
         val file=context.getDatabasePath(name); file.parentFile!!.mkdirs()
-        val schema=JSONObject(File("schemas/com.mytracker.app.core.database.TrackerDatabase/2.json").readText()).getJSONObject("database")
+        val schema=JSONObject(File("schemas/com.mytracker.app.core.database.TrackerDatabase/$version.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(file,null).use { db ->
             val entities=schema.getJSONArray("entities")
             for(i in 0 until entities.length()) {
@@ -199,12 +202,12 @@ class ExpenseStorageTest {
                 for(j in 0 until indices.length()) db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}",entity.getString("tableName")))
             }
             db.execSQL("INSERT INTO collections VALUES (?, ?, 'expense_book', 'Existing', 1, 1)",arrayOf(book,account))
-            db.execSQL("INSERT INTO expenses VALUES (?, ?, '2026-12-11', 'PHP', 'CASH', '', 5, 1)",arrayOf(expense,book))
+            db.execSQL("INSERT INTO expenses(id,bookId,date,currency,paymentMethod,note,serverRevision,localRevision) VALUES (?, ?, '2026-12-11', 'PHP', 'CASH', '', 5, 1)",arrayOf(expense,book))
             db.execSQL("INSERT INTO expense_items VALUES (?, ?, ?, 0, 'Lunch', 12550, 2, NULL)",arrayOf(item,expense,book))
             db.execSQL("INSERT INTO outbox VALUES (1, ?, ?, '{}', 1)",arrayOf(operation,book))
             val setup=schema.getJSONArray("setupQueries")
             for(i in 0 until setup.length()) db.execSQL(setup.getString(i))
-            db.version=2
+            db.version=version
         }
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default); val storage=AccountStorage(context,scope)
         try {
@@ -220,7 +223,7 @@ class ExpenseStorageTest {
                 val tombstone=db.expenses().expense(expense)!!
                 assertNotNull(tombstone.deletedAt); assertEquals(5L,tombstone.serverRevision)
                 assertEquals(item,db.expenses().items(expense).single().id)
-                assertTrue(db.expenses().all().isEmpty()); assertEquals(3,db.openHelper.writableDatabase.version)
+                assertTrue(db.expenses().all().isEmpty()); assertEquals(4,db.openHelper.writableDatabase.version)
             } finally { db.close() }
         } finally { storage.close(); scope.cancel() }
     }

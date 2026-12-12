@@ -54,6 +54,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) consumeLink(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // A warm return can reuse the same ViewModel without another account binding.
+        uploads.storage.state.value.accountId?.let { account ->
+            if (uploads.auth.canUpload(account)) uploads.enqueue(account, ExistingWorkPolicy.KEEP)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         consumeLink(intent)

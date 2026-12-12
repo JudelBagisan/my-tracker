@@ -69,17 +69,16 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
             }
         }
         TrackerCard {
-            ActionLabel(R.drawable.ic_phone, "Expense uploads")
+            ActionLabel(R.drawable.ic_phone, "Expense sync")
             Text(upload.label(pendingCount), style = MaterialTheme.typography.titleLarge)
-            if (pendingCount > 0) OutlinedButton(onClick = retryUpload, enabled = upload.phase != UploadPhase.UPLOADING) {
-                ActionLabel(R.drawable.ic_refresh, "Retry upload")
+            OutlinedButton(onClick = retryUpload, enabled = upload.phase != UploadPhase.UPLOADING) {
+                ActionLabel(R.drawable.ic_refresh, if (pendingCount > 0) "Retry upload" else "Sync now")
             }
-            Text("Cloud downloads aren’t available yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out?") },
-        text = { Text("This clears purchases from this phone. Uploaded copies stay in the cloud, but this version can’t download them yet.") },
+        text = { Text("This clears purchases from this phone. Synced purchases return when you sign in online.") },
         confirmButton = { TextButton(onClick = { confirmLogout = false; onSignOut() }) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Stay signed in") } })
     if(chooseStart) AlertDialog(onDismissRequest = { chooseStart = false }, title = { Text("Start screen") },

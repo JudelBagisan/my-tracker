@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-The user resumed development for F10 and F11 on December 12, 2026. The redesigned UI remains in place. See [upload behavior and verification](docs/expense-sync.md) and [progress](docs/progress.md). Phone acceptance remains pending for the redesign and the expense workflows.
+F12 and F13 add two-way expense sync and conflict review in build 11. See [sync behavior and phone checks](docs/expense-sync.md) and [progress](docs/progress.md). Device acceptance is pending.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The December 12 batch covers F10 and F11.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The December 13 batch covers F12 and F13.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -402,7 +402,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F12 — Expense download and catch-up
 
-- Status: pending
+- Status: awaiting_device_check
+- Build 11 commits each downloaded page and its cursor together. Expenses supports refresh and full replay.
 - Depends on: F11.
 - Scope: paginated pull, cursor persistence, local application of remote revisions/deletes, refresh on opening, and full-resync recovery.
 - Acceptance: a second installation receives complete records; interruptions resume safely; remote deletes stay deleted; pending local edits are preserved as conflicts.
@@ -410,7 +411,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F13 — Conflict resolution
 
-- Status: pending
+- Status: awaiting_device_check
+- Build 11 compares phone and cloud versions, allows manual edits and checks for stale choices.
 - Depends on: F12.
 - Scope: conflict list/details, local versus server comparison, resolution actions, and stale-resolution handling.
 - Acceptance: concurrent edit/edit and edit/delete cases preserve local work; resolving a conflict does not overwrite a newer server change silently.
@@ -593,6 +595,6 @@ This blueprint does not freeze current SDK versions, platform policies, or servi
 - [Supabase changelog](https://supabase.com/changelog)
 - [GitHub-hosted runners](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)
 
-## 11. First implementation session
+## 11. First implementation session (historical)
 
 F01 source is published to `JudelBagisan/my-tracker` (public by user choice), GitHub owner access is configured, and signing secrets are set. After cloud builds were blocked, the user authorized local command-line tools. The local build now passes compilation, lint, and signature verification. Install the APK on the Redmi 10C running Android 13, check F02 navigation/accessibility, then install the higher-version APK without uninstalling to finish F01 acceptance. Do not mark phone checks passed until observed or reported by the user; authentication and expense features remain pending.

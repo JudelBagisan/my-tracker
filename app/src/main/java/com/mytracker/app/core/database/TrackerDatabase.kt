@@ -61,13 +61,26 @@ internal abstract class TrackerDao {
     abstract suspend fun pendingCount(): Int
     @Query("SELECT count(*) FROM outbox")
     abstract fun observePendingCount(): Flow<Int>
-    @Query("SELECT payload FROM outbox")
-    abstract fun observePayloads(): Flow<List<String>>
+    @Query("SELECT (SELECT count(*) FROM outbox) + (SELECT count(*) FROM expenses) + " +
+        "(SELECT count(*) FROM expense_conflicts) + (SELECT count(*) FROM collections)")
+    abstract fun observeChanges(): Flow<Int>
+    @Query("SELECT * FROM expense_conflicts ORDER BY expenseId")
+    abstract suspend fun conflicts(): List<ConflictRow>
+    @Query("SELECT * FROM expense_conflicts WHERE expenseId = :id")
+    abstract suspend fun conflict(id: String): ConflictRow?
+    @Upsert abstract suspend fun putConflict(row: ConflictRow)
+    @Query("DELETE FROM expense_conflicts WHERE expenseId = :id")
+    abstract suspend fun removeConflict(id: String)
+    @Query("SELECT position FROM expense_cursors WHERE bookId = :book")
+    abstract suspend fun position(book: String): Long?
+    @Upsert abstract suspend fun advance(row: CursorRow)
+    @Query("DELETE FROM expense_cursors")
+    abstract suspend fun restart()
     @Upsert abstract suspend fun putCollection(record: LocalCollection)
     @Insert abstract suspend fun enqueue(operation: PendingOperation)
     @Query("DELETE FROM outbox") abstract suspend fun clearOutbox()
     @Query("DELETE FROM collections") abstract suspend fun clearCollections()
-    // Until download support lands, uploaded purchases have no in-app restore path.
+    // Keep purchases available offline after an unexpected session loss.
     // Keep them locked to their own account on session loss. Explicit logout still clears all.
     @Query("DELETE FROM collections WHERE id NOT IN (SELECT recordId FROM outbox) AND id NOT IN (SELECT bookId FROM expenses)")
     abstract suspend fun clearSyncedCollections()
@@ -85,8 +98,19 @@ internal abstract class TrackerDao {
     }
 }
 
-@Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class, ItemRow::class],
-    version = 3, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
+@Entity(tableName = "expense_cursors", foreignKeys = [ForeignKey(
+    entity = LocalCollection::class, parentColumns = ["id"], childColumns = ["bookId"], onDelete = ForeignKey.CASCADE,
+)])
+internal data class CursorRow(@PrimaryKey val bookId: String, val position: Long)
+
+@Entity(tableName = "expense_conflicts", foreignKeys = [ForeignKey(
+    entity = ExpenseRow::class, parentColumns = ["id"], childColumns = ["expenseId"], onDelete = ForeignKey.CASCADE,
+)])
+internal data class ConflictRow(@PrimaryKey val expenseId: String, val revision: Long, val snapshot: String)
+
+@Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class,
+    ItemRow::class, CursorRow::class, ConflictRow::class], version = 4, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
 internal abstract class TrackerDatabase : RoomDatabase() {
     abstract fun records(): TrackerDao
     abstract fun expenses(): ExpenseDao

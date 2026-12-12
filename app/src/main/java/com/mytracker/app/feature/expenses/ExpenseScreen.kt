@@ -38,6 +38,8 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var infoOpen by rememberSaveable { mutableStateOf(false) }
+    var reviewOpen by rememberSaveable { mutableStateOf(false) }
+    var resyncOpen by rememberSaveable { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var detailsOpen by rememberSaveable(draft?.id) { mutableStateOf(false) }
     val browsing = remember(state.saved, state.filter, state.page) { runCatching { browseExpenses(state.saved, state.filter, state.page) } }
@@ -64,7 +66,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
                         TrackerIcon(R.drawable.ic_back, "Back to expenses")
                     }
                 } else {
-                    IconButton(onClick = { controller.refresh(); if ((pendingCount ?: 0) > 0) retryUpload() },
+                    IconButton(onClick = { controller.refresh(); retryUpload() },
                         enabled = !state.loading && !state.saving && upload.phase != UploadPhase.UPLOADING) { TrackerIcon(R.drawable.ic_refresh, "Refresh expenses") }
                     IconButton(onClick = { filtersOpen = true }) { TrackerIcon(R.drawable.ic_filter, "Filters and views") }
                 }
@@ -73,6 +75,17 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
         state.error?.let { message -> item {
             Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } }
+        if (draft == null && state.conflicts.isNotEmpty()) item {
+            FilledTonalButton(onClick = { reviewOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                ActionLabel(R.drawable.ic_info, "Review changes (${state.conflicts.size})")
+            }
+        }
+        if (draft == null) state.syncMessage?.let { message ->
+            item {
+                Text(message, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
         if (state.undo != null && draft == null) item {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,6 +97,12 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
         when {
             draft != null -> {
                 item {
+                    if (state.conflicts.any { it.id == draft.id }) {
+                        Text("Save your edits, then review both copies to finish syncing.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (state.staleDraft) TextButton(onClick = controller::saveAsCopy) {
+                        ActionLabel(R.drawable.ic_copy, "Create separate copy")
+                    }
                     OutlinedButton(onClick = { dateOpen = true }, enabled = !state.saving) {
                         ActionLabel(R.drawable.ic_calendar, draft.date.toString())
                     }
@@ -152,7 +171,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
                         Text("Grand total", style = MaterialTheme.typography.labelLarge)
                         Text(total?.let { "₱$it" } ?: "—", style = MaterialTheme.typography.displaySmall)
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        Button(onClick = controller::save, enabled = !state.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Button(onClick = controller::save, enabled = !state.saving && !state.staleDraft, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                             ActionLabel(R.drawable.ic_check, if (state.saving) "Saving…" else "Save expense")
                         }
                         Text("Saved on this phone", style = MaterialTheme.typography.bodyMedium)
@@ -263,15 +282,35 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
         }
     }
     if(filtersOpen) ExpenseFilterSheet(state, onDismiss = { filtersOpen = false }) { controller.filter(it); filtersOpen = false }
-    if(infoOpen) AlertDialog(onDismissRequest = { infoOpen = false }, icon = { TrackerIcon(R.drawable.ic_info) },
-        title = { Text(upload.label(pendingCount ?: 0)) }, text = { Text(when (upload.phase) {
-            UploadPhase.CONFLICT -> "Another edit was accepted first. Your changes are safe on this phone. Uploads are paused until the conflict can be resolved."
-            UploadPhase.INVALID -> "A queued change was rejected. Your changes are still on this phone."
-            else -> "Changes upload when connected. Downloads to this or another phone aren’t available yet."
-        }) },
+    LaunchedEffect(state.syncMessage) {
+        if (state.syncMessage != null) {
+            kotlinx.coroutines.delay(5000)
+            controller.clearSyncMessage()
+        }
+    }
+    if (reviewOpen && state.conflicts.isNotEmpty()) ConflictReview(state.conflicts, state.loading || state.saving,
+        close = { reviewOpen = false }, edit = { reviewOpen = false; controller.editConflict(it) },
+        resolve = { review, choice -> reviewOpen = false; controller.resolve(review, choice) })
+    if (infoOpen) AlertDialog(onDismissRequest = { infoOpen = false }, icon = { TrackerIcon(R.drawable.ic_refresh) },
+        title = { Text(upload.label(pendingCount ?: 0)) }, text = {
+            Column {
+                Text(when (upload.phase) {
+                    UploadPhase.CONFLICT -> "Review both copies to finish syncing. Other purchases can still sync."
+                    UploadPhase.INVALID -> "A queued change was rejected. Your changes are still on this phone."
+                    else -> "Changes sync when connected. Missing purchases? Download the full history again."
+                })
+                TextButton(onClick = { infoOpen = false; resyncOpen = true },
+                    enabled = !state.saving && !state.loading && upload.phase != UploadPhase.UPLOADING) { Text("Full sync") }
+            }
+        },
         confirmButton = { TextButton(onClick = { infoOpen = false }) { Text("Close") } },
-        dismissButton = { if ((pendingCount ?: 0) > 0) TextButton(onClick = { retryUpload(); infoOpen = false },
-            enabled = upload.phase != UploadPhase.UPLOADING) { Text("Retry upload") } })
+        dismissButton = { TextButton(onClick = { retryUpload(); infoOpen = false },
+            enabled = upload.phase != UploadPhase.UPLOADING) { Text("Sync now") } })
+    if (resyncOpen) AlertDialog(onDismissRequest = { resyncOpen = false },
+        title = { Text("Download history again?") },
+        text = { Text("This can use extra data. Unsynced purchases and changes under review stay on this phone.") },
+        confirmButton = { TextButton(onClick = { resyncOpen = false; controller.restartSync() }) { Text("Start full sync") } },
+        dismissButton = { TextButton(onClick = { resyncOpen = false }) { Text("Cancel") } })
     if (deleteOpen && selected != null) AlertDialog(onDismissRequest = { deleteOpen = false }, icon = { TrackerIcon(R.drawable.ic_delete) },
         title = { Text("Delete this expense?") }, text = { Text("You can undo until another deletion or app close.") },
         confirmButton = { TextButton(onClick = { deleteOpen = false; controller.deleteSelected() }, enabled = !state.saving) { Text("Confirm delete", color = MaterialTheme.colorScheme.error) } },

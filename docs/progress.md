@@ -1,8 +1,17 @@
 # Progress handoff
 
-Updated: December 12, 2026 (Asia/Manila).
+Updated: December 13, 2026 (Asia/Manila).
 
-**F10 deployed. F11 implemented and awaiting phone verification.** Build 10 retains the redesigned UI. F05–F09 and the redesign also await detailed device checks. The user accepted the core shell and authentication sequence through F03.
+**F12 and F13 implemented.** Build 11 adds personal expense downloads and conflict review. Phone acceptance remains unreported for F05–F09, the redesign, and F11–F13. The user accepted the core shell and authentication sequence through F03.
+
+## F12 and F13 personal sync
+
+- Applied Kotlin Patterns, Coroutines/Flow, Supabase and UI/UX Pro Max to the requested two-card batch. See [the protocol and two-device script](expense-sync.md).
+- Reused the F10 server contract. No hosted schema or Auth configuration changes. Local PostgreSQL checks passed for concurrent commits, cursor visibility, stale writes and retries using the repository migrations.
+- Added an additive Room v4 migration, per-book resume positions and persistent cloud snapshots for conflicting purchases. The worker checks for changes on account opening, foreground return and manual refresh, including when nothing needs uploading. Full replay preserves pending work and ignores obsolete revisions.
+- Expenses shows conflicts separately from filtered purchases. Compare both copies, edit the phone copy or confirm a choice. A stale form can be saved separately. A newer server change must pass revision checks before any replacement can be accepted.
+- **70 Android tests passed** with zero failures, errors or skips. The nine additions cover the v3 upgrade, seven download and conflict scenarios, and Compose review and confirmation. The first run had two failures opening the Robolectric database before the conflict assertions ran. Shortening the Windows test fixture names fixed setup without removing assertions. Light and dark review renders were inspected in `app/build/ui-review/`.
+- Six anonymous API checks passed. Lint reported zero errors and 36 warnings (17 dependency advisories, 18 unused resources and one modifier convention). The final signed build passed. See `.tools/f12-verified.log`. Actual two-device catch-up, background scheduling and physical UI checks remain pending.
 
 ## F10 and F11 expense uploads
 
@@ -67,10 +76,10 @@ Updated: December 12, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-10.apk`, version `0.1.10-dev`, code 10, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `5ad9c5edd3dd2d01a570360220ec8855a9c23e5be8d9dc356e96611858ba498c`.
+- Latest verified APK is `dist/my-tracker-dev-11.apk`, version `0.1.11-dev`, code 11, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `bd87b4679a4915da98cb2d5fecf9d377832416f10a2bf145d6caa7ac0b187bb6`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 10 uploads expenses. Signing out clears local data after confirmation. Android downloads, conflict resolution, calendar records, insights and sharing remain pending.
+- Build 11 syncs personal expenses in both directions. Signing out clears local data after confirmation. Only uploaded copies can be restored. The dashboard, calendar records, insights and sharing remain pending.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -94,11 +103,11 @@ Updated: December 12, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 10 on the phone](expense-sync.md#redmi-10c-review). The next feature is F12, Android downloads and catch-up. Apply each page and its per-book cursor atomically. Preserve queued local changes and handle tombstones and replay safely. F13 adds conflict resolution.
+Review [build 11 on the phone](expense-sync.md#redmi-10c-review). The next feature is F14, the Home dashboard. Use the local expense snapshot, make pending changes clear and avoid double counting cloud and phone versions.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **11 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **12 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

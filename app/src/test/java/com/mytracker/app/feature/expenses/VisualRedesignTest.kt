@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.mytracker.app.core.database.LocalCollection
+import com.mytracker.app.core.database.ExpenseConflict
+import com.mytracker.app.core.database.Resolution
 import com.mytracker.app.core.designsystem.MyTrackerTheme
 import com.mytracker.app.core.sync.UploadPhase
 import com.mytracker.app.core.sync.UploadState
@@ -114,6 +116,38 @@ class VisualRedesignTest {
         capture("settings-large-text")
     }
 
+    @Test fun compareAndConfirmLatestOnly() {
+        val book = ExpenseId(id())
+        val phone = Expense(ExpenseId(id()), book, LocalDate.of(2026,12,13),
+            listOf(ExpenseItem(ExpenseId(id()), "Lunch", PhpMoney(15000))))
+        val cloud = Expense(phone.id, book, phone.date, phone.items.map { it.copy(quantity = 2) })
+        var review by mutableStateOf(ExpenseConflict(phone, false, 2, cloud, false, 5))
+        var decision: Resolution? = null
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            MyTrackerTheme(darkTheme = dark) {
+                ConflictReview(listOf(review), false, {}, {}, { _, choice -> decision = choice })
+            }
+        }
+        compose.onNodeWithText("Lunch").performClick()
+        compose.onNodeWithText("This phone").assertExists()
+        compose.onNodeWithText("Cloud").assertExists()
+        capture("conflict-light")
+        compose.runOnIdle { dark = true }
+        capture("conflict-dark")
+        compose.onNodeWithText("Use phone version").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertNull(decision) }
+        compose.onNodeWithText("Use cloud version").performScrollTo().performClick()
+        compose.runOnIdle { review = review.copy(cloudDeleted = true, cloudVersion = 6) }
+        compose.onNodeWithText("Keep cloud copy").assertDoesNotExist()
+        compose.onNodeWithText("Compare again").performClick()
+        compose.onNodeWithText("Deleted").assertExists()
+        compose.onNodeWithText("Use cloud version").performScrollTo().performClick()
+        compose.onNodeWithText("Keep cloud copy").performClick()
+        compose.runOnIdle { assertEquals(Resolution.CLOUD, decision) }
+    }
+
     @Test fun uploadStatusAndManualRetry() {
         var retries = 0
         var signOuts = 0
@@ -125,10 +159,11 @@ class VisualRedesignTest {
                     UploadState("owner",UploadPhase.PAUSED), { retries++ })
             } }
         }
-        compose.onNodeWithText("Upload paused · Try again").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Sync paused · Try again").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Retry upload").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1,retries); count = 0 }
-        compose.onNodeWithText("No pending uploads").assertExists()
+        compose.onNodeWithText("Sync now").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2,retries) }
         compose.onNodeWithText("Retry upload").assertDoesNotExist()
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
         compose.onNodeWithText("Stay signed in").performClick()

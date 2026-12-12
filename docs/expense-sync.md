@@ -1,14 +1,22 @@
-# Expense sync and uploads
+# Personal expense sync
 
-F10 adds the owner-only server contract. F11 sends queued changes from Android. F12 will download history to the app, and F13 will add conflict resolution.
+Build 11 adds downloads and conflict review to build 10's upload queue. Only personal expense books are supported. Two installations must sign in to the same account.
 
 ## What the phone does
 
-- After the personal book has been initialized online, an authenticated owner can create, edit, duplicate, delete or undo purchases offline. Purchases and the upload queue commit in the same Room transaction.
-- Build 10 also schedules existing queued purchases from older app versions when their account is opened. They upload to the configured Supabase project when Android allows connected work. The queue may include earlier versions of a purchase and deletions.
-- Expenses shows the upload count. Tap the status for details. Use **Retry upload** there or in Settings. Refresh reloads the local list and requests another upload when changes are pending.
-- Signing out clears local data. The app warns first. Uploaded copies stay on the server. This version cannot download them again. Unexpected session loss closes local access and keeps purchase books in that account's private database until the same account signs in.
-- A changed server revision pauses the queue. The local copy and the unacknowledged operations stay intact. Repeatedly retrying cannot overwrite the server copy. Reconciliation comes in F13.
+- Install over the existing app. Sign in online for initial setup. The app downloads synced purchases when you open or return to it. Use the refresh icon in **Expenses** or **Sync now** in Settings to request a check at any time.
+- After setup, you can create, edit, duplicate, delete or undo purchases offline. Android runs connected work when permitted. The pending count tracks queued changes, so several edits to one purchase can increase it more than once.
+- To recover missing purchases, tap the sync status in Expenses, choose **Full sync**, then **Start full sync**. This downloads the retained history again. It keeps purchases, pending operations and conflicts while restarting the download position. Replaying older history cannot restore an already deleted purchase.
+- Sign-out clears account data on the phone after confirmation. Only purchases already uploaded to the cloud can be restored. Resolve conflicts and wait for sync before signing out or clearing app data. A lost session locks the account's local data until the same account signs in.
+
+## Review competing changes
+
+**Review changes** appears in Expenses when the same purchase has competing changes. It lists conflicts even if the purchase is deleted or outside the active filter. Open one to compare dates, totals, payment methods, items, categories and notes. Deletions show the last item details. Local totals continue to use the phone version until the choice is made.
+
+- **Use cloud version** discards queued changes for this purchase and applies the displayed cloud copy, including a deletion. This sends no replacement write.
+- **Use phone version** requests a revision-checked update, deletion or restoration. It can return to review if the server changed again.
+- **Edit phone copy** opens the existing editor. Save your combined edits, review both copies again and choose the phone version to apply them. Closing the review or cancelling confirmation keeps both versions.
+- An edit form opened before a remote change cannot replace that purchase. **Create separate copy** moves the draft to a new purchase with new item IDs. Review the draft before saving.
 
 ## Server protocol
 
@@ -24,21 +32,29 @@ Use `apply_expense(p_operation uuid, p_change jsonb)` with the stable queued ope
 
 ## Android delivery
 
-WorkManager uses unique account-specific connected work with exponential backoff starting at 30 seconds. A transient or unavailable-server failure allows up to five attempts per request. Authentication, validation and conflicts stop that run. Manual retry replaces queued work. A new account opening checks for unfinished changes. Each batch processes at most 25 operations and schedules a continuation if needed. Work inputs contain the account ID only. The authenticated client and Room/DataStore session are shared for the process to avoid competing token refresh and database handles.
+WorkManager uses unique account-specific connected work with exponential backoff starting at 30 seconds. A transient failure allows up to five attempts per request. Manual retry replaces queued work. The authenticated client and Room session are shared by the Activity and worker. Account identity is checked before and after requests. Each server RPC checks active book membership. The worker retains its original class name so work queued by build 10 still runs after upgrade.
 
-The worker reads the oldest immutable operation, releases storage during the request, verifies the response and account, then acknowledges in a transaction. It updates only the purchase's server revision, removes only the matching head, and gives the next mutation for that purchase its returned revision. A newer local edit or tombstone is preserved. An interruption before acknowledgement replays the original request. Only expense operations are supported. The first unaccepted operation pauses subsequent work, including unrelated purchases. Pending status comes from Room. Work-phase details are process-local.
+Room version 4 adds per-book download positions and per-purchase conflict snapshots through an additive migration. Both are deleted with the owning data on explicit logout. Room observations refresh open lists without replacing a form in progress.
+
+1. Send up to 25 eligible operations in order. Retry unacknowledged writes with their original operation IDs before downloading, so a lost response cannot turn into a conflict with the device's own edit. Match the receipt before advancing that purchase's next queued revision.
+2. Fetch up to eight pages of 25 changes per pass using the existing F10 RPC. Continue in another worker when needed. Validate the book, contiguous cursors, PHP domain constraints and revision. Commit the entire page and its last cursor in one Room transaction. Malformed pages cannot partly advance the cursor.
+3. Skip acknowledged or older revisions. Apply newer snapshots and deletion markers to clean purchases. For a pending purchase, store the latest conflicting snapshot separately and leave its local row and queue intact. Subsequent uploads skip that purchase only.
+4. Verify the reviewed local and cloud revisions again in a transaction. A phone choice collapses that purchase's superseded operations into a new UUID and uses the reviewed cloud revision as its expected revision. The server checks that revision atomically. A stale choice returns to review. A cloud choice never writes to the server.
+
+This is catch-up on opening, reconnecting with queued work, or manual refresh. A phone left open with no queued work needs a refresh to see changes from another device. Sync phase labels are process-local. Rejected invalid payloads still require correction before later uploads can proceed.
 
 ## Verification and limits
 
 - `supabase/tests/expense_sync_contract.sql` runs authenticated checks with generated identities in one rollback-only transaction. The earlier `expense_models.sql` direct-write fixture describes the pre-F10 schema and must be run before this migration.
 - `supabase/tests/expense_concurrency.cjs` requires a fresh, disposable PostgreSQL server bound to loopback, the Node pg client, and PGUSER, PGPASSWORD and PGPORT. It creates a local test-only Auth stub and applies the actual repository migrations. Never target an existing database.
 - `node scripts/check-database-api.mjs` checks anonymous denial against the configured Data API without a user token.
-- Android tests use file-backed Room and a simulated remote for lost responses, queue ordering, retries, cancellation and session changes. These checks do not exercise Android's real background scheduling or an authenticated phone request.
+- Android tests use file-backed Room, simulated server responses and host-side Compose. The tests cover migration, restart, cursor rollback, deletion replay, interruption, lost receipts, stale decisions, manual retry, active forms and account switches. Physical device scheduling and authenticated multi-device requests need separate verification.
 
 ## Redmi 10C review
 
-1. Install build 10 over the existing app, keeping its data. Existing pending purchases are eligible for automatic upload. Open online with the intended account.
-2. Turn on airplane mode after book initialization. Create a test purchase, edit it twice, delete it and undo the deletion. Check the queue count in Settings.
-3. Reopen the app, reconnect, and allow Android to run the upload. Check that the count returns to zero and only one current purchase is visible. Try manual retry if the device delays background work.
-4. Check that interrupted uploads resume without duplicate purchases. Verify uploaded totals and deletion history in the owner account. Avoid clearing storage or signing out to test download until F12.
-5. Report the upload status and Android version if anything remains queued. Never share passwords or access tokens.
+1. Install build 11 over the existing app and sign in online. Keep the existing installation and its data. Check that earlier purchases remain and pending uploads finish.
+2. On a second installation with the same account, refresh Expenses. Compare the date, payment, category, quantity, total and note for a test purchase. Use a date filter that includes it.
+3. On phone A, go offline and edit the test purchase. On phone B, edit the same purchase and wait until it syncs. Reconnect A and refresh. Open **Review changes**, cancel once and verify both copies remain after reopening.
+4. Edit the phone copy and save it. Choose the phone version and confirm. Refresh B to verify the merged result. Repeat with B deleting a purchase while A edits offline. Choose the cloud deletion and run **Full sync** to verify it stays deleted.
+5. Change B again while A has confirmation open. Refresh or reconnect A. A stale decision must never overwrite B silently. Check that an unrelated new purchase can sync during review.
+6. Interrupt a download and reopen the app. Verify it resumes without duplicate purchases. Check that a different account cannot see the first account's data. Avoid signing out with unsynced changes.

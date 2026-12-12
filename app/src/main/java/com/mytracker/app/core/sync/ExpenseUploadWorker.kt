@@ -23,10 +23,10 @@ internal fun uploadRequest(account: String) = OneTimeWorkRequestBuilder<ExpenseU
     .build()
 
 /** WorkManager and the Activity must never race two refresh-token clients or DataStore instances. */
-internal class UploadRuntime private constructor(private val context: Context) {
+internal class UploadRuntime private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val auth = SupabaseAuthRepository(EncryptedAuthStore(context), scope)
-    private val manager get() = WorkManager.getInstance(context)
+    private val manager = WorkManager.getInstance(context)
     private val status = MutableStateFlow(UploadState())
     val state = status.asStateFlow()
     private val sending = Mutex()
@@ -60,7 +60,13 @@ internal class UploadRuntime private constructor(private val context: Context) {
                 currentCoroutineContext().ensureActive()
                 if (!authorized() || storage.state.value.accountId != account) UploadPhase.AUTH else {
                     status.value = UploadState(account, UploadPhase.UPLOADING)
-                    drainUploads(account, storage.repository(account), auth, attempt, ::authorized)
+                    val local = storage.repository(account)
+                    if (local.collections().none { it.kind == "expense_book" }) {
+                        val collections = auth.initializeCollections(account)
+                        check(authorized())
+                        local.cacheCollections(collections)
+                    }
+                    synchronize(account, local, auth, auth, attempt, ::authorized)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -87,7 +93,7 @@ class ExpenseUploadWorker(context: Context, parameters: WorkerParameters) : Coro
     override suspend fun doWork(): Result {
         val account = inputData.getString(ACCOUNT) ?: return Result.failure()
         return when (UploadRuntime.get(applicationContext).upload(account, runAttemptCount)) {
-            UploadPhase.FINISHED, UploadPhase.MORE -> Result.success()
+            UploadPhase.FINISHED, UploadPhase.MORE, UploadPhase.CONFLICT -> Result.success()
             UploadPhase.RETRYING -> Result.retry()
             else -> Result.failure()
         }

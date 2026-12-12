@@ -137,6 +137,14 @@
 - Preserve purchase books under their own account after session loss while F12 is unavailable. Explicit sign-out still clears the protected cache and warns about the absence of downloads.
 - The remote concurrency fixture was declined by automatic review. A separate, disposable local PostgreSQL instance ran the competing requests against the same migration instead. Hosted checks used rollback-only fixtures.
 
+## F12 and F13 — December 13, 2026
+
+- Keep the F10 endpoints and existing WorkManager identity. The personal book uses a Room v4 cursor stored with each committed page. Full sync restarts that cursor without removing purchases or pending changes. Retention remains unlimited.
+- Replay unacknowledged writes before reading the feed. If the phone missed a response after a server commit, reusing its operation ID recovers the receipt before processing the corresponding snapshot.
+- Separate a conflicting cloud version from the editable phone copy. Retain the outbox until an explicit decision and let other purchases proceed. Compare both local and cloud revisions again during resolution, then use F10 revision checks on every replacement write.
+- Review uses a scrollable list and stacked version cards for small screens. The existing editor supports manual reconciliation. Confirm before discarding changes. Preserve a stale open draft by offering a separate copy.
+- Check for updates at account opening, foreground return, queued work and user refresh. There is no persistent live subscription. This batch stops before F14.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

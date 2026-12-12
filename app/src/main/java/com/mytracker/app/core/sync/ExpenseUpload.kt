@@ -24,14 +24,16 @@ enum class UploadPhase {
 
 data class UploadState(val account: String? = null, val phase: UploadPhase = UploadPhase.IDLE) {
     fun label(pending: Int): String = when {
-        pending == 0 -> "No pending uploads"
-        phase == UploadPhase.AUTH -> "Sign in again to upload"
-        phase == UploadPhase.CONFLICT -> "Cloud copy changed · Upload paused"
+        phase == UploadPhase.AUTH -> "Sign in again to sync"
+        phase == UploadPhase.CONFLICT -> "Review changes in Expenses"
         phase == UploadPhase.INVALID -> "Change rejected · Saved locally"
-        phase == UploadPhase.PAUSED -> "Upload paused · Try again"
+        phase == UploadPhase.PAUSED -> "Sync paused · Try again"
         phase == UploadPhase.RETRYING -> "Waiting to retry"
-        phase == UploadPhase.UPLOADING -> "Uploading · $pending left"
-        else -> "$pending queued for upload"
+        phase == UploadPhase.UPLOADING -> "Syncing expenses…"
+        pending > 0 -> "$pending queued for upload"
+        phase == UploadPhase.QUEUED || phase == UploadPhase.MORE -> "Sync scheduled"
+        phase == UploadPhase.FINISHED -> "Expenses synced"
+        else -> "No pending uploads"
     }
 }
 

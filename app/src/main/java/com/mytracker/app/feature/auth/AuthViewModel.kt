@@ -56,7 +56,7 @@ class AuthViewModel(
         if (account == expenseAccount) return
         expenseAccount = account
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
-        if (account != null && current.localData.pendingCount > 0) onAccountReady(account)
+        if (account != null) onAccountReady(account)
     }
 
     init {
@@ -75,7 +75,7 @@ class AuthViewModel(
                 }
                 bindExpenses()
                 if (!logoutInProgress && !session.loading) localData.switchAccount(session.userId)
-                if (recovered && !logoutInProgress && !session.needsNewPassword && localData.state.value.pendingCount > 0)
+                if (recovered && !logoutInProgress && !session.needsNewPassword)
                     session.userId?.let(onAccountReady)
             }
         }
