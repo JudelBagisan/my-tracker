@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-Current milestone: **F08/F09 local expense editing and filtered views**. Edit, duplicate, delete and undo purchases; browse date periods and combine search, categories, payment and amount filters. First-time personal-book setup requires internet; subsequent saves use local storage. Expenses show pending status because cloud synchronization is not implemented yet. See [feature details and phone checks](docs/expense-edit-filter.md).
+Current priority: **UI/UX redesign**, with feature development temporarily paused before F10. The existing expense workflows now use clearer typography, outlined icons, compact purchase cards, optional form details and modal filters. See [design decisions and phone review](docs/ui-redesign.md). Cloud synchronization is not implemented yet; first-time personal-book setup still requires internet.
 
 Automated build results are recorded in [progress](docs/progress.md). F06's cloud schema previously passed 38 assertions. Detailed phone acceptance after F03 remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
 
@@ -20,7 +20,7 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 8
+.\scripts\build-local.ps1 -BuildNumber 9
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
@@ -29,4 +29,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the selected feature card. Record build 8 phone results. The next implementation is F10: the server synchronization contract. The app calls the personal-book setup RPC when needed; expense synchronization remains scheduled separately.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and [UI review](docs/ui-redesign.md). Review the redesigned APK before resuming feature implementation. F10, the server synchronization contract, remains the next feature when the user resumes the backlog.

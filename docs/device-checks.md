@@ -99,3 +99,16 @@ All 51 automated tests passed; lint had zero errors, with assembly and existing-
 | Category subtotal versus purchase total; combined search/payment/amount filters | 8 | Pending phone test |
 | Inclusive period boundaries, empty/error distinction, sort and pagination | 8 | Pending phone test |
 | Keyboard scrolling, rotation, large text, account isolation | 8 | Pending phone test |
+
+## UI redesign — build 9
+
+All 54 automated tests passed, lint reported zero errors, and the existing signing identity was verified. Native host screen renders were reviewed in light/dark mode, at 375dp with 2× text, and in landscape. See [design and review notes](ui-redesign.md). These do not establish phone acceptance.
+
+| Check | Build/run | Result |
+|---|---|---|
+| Update preserves saved expenses and account preferences | 9 | Pending phone test |
+| Text hierarchy, icons and screen density feel clear | 9 | Pending user review |
+| Filters: Close discards edits; Apply commits; Reset and Clear work | 9 | Pending phone test |
+| Optional form details, actions menu, delete/discard dialogs and Undo | 9 | Pending phone test |
+| Start-screen chooser and password visibility control | 9 | Pending phone test |
+| Light/dark appearance, keyboard, TalkBack and large text | 9 | Pending phone test |

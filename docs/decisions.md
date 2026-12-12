@@ -120,6 +120,14 @@
 - Paginate the loaded snapshot at 20 rows per page. Database-level paging is deferred for larger histories. Contributor selection currently only covers personal owner records; no sharing capability is claimed.
 - No cloud schema/configuration changes or new dependencies. F05–F09 phone checks remain pending until reported; automated verification does not count as phone acceptance.
 
+## UI/UX redesign — December 12, 2026
+
+- User reported excessive text, missing icons and weak hierarchy, then explicitly requested a visual redesign instead of further features. The user also requested pop-ups/modals where useful. Pause feature work before F10.
+- Apply UI/UX Pro Max's supplied mobile/accessibility rules and Kotlin Patterns. Python launchers are unavailable, so no generated search result is claimed; the documented direction also uses the local minimalism and Compose guidance directly.
+- Introduce consistent typography, green light/dark surfaces and vector action icons. Reduce repeated prose and expose secondary options progressively. Keep data/auth/sync contracts unchanged.
+- Use staged filters in a modal sheet, detail overflow actions, a start-screen chooser and existing confirmation dialogs. Preserve data-loss explanations and account safety confirmations.
+- Test actual Compose flows and host-rendered layouts. Host screenshots are test fixtures, not phone acceptance; verify the Redmi 10C keyboard, TalkBack and updates separately.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

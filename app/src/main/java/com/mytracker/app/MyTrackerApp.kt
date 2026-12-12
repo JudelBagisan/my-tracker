@@ -76,7 +76,7 @@ fun MyTrackerApp(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(stringResource(if (settingsOpen) R.string.settings_title else R.string.app_name))
+                    Text(stringResource(if (settingsOpen) R.string.settings_title else R.string.app_name), style = MaterialTheme.typography.titleLarge)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -88,6 +88,7 @@ fun MyTrackerApp(
                             Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                         }
                     }
+                    else Icon(painterResource(R.drawable.ic_expenses), null, Modifier.padding(start = 20.dp, end = 8.dp).size(24.dp))
                 },
                 actions = {
                     if (!settingsOpen) {

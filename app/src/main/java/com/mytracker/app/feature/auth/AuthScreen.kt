@@ -41,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytracker.app.MyTrackerApp
 import com.mytracker.app.core.designsystem.TrackerCard
+import com.mytracker.app.core.designsystem.IconTile
+import com.mytracker.app.core.designsystem.TrackerIcon
+import com.mytracker.app.R
+import androidx.compose.material3.IconButton
 
 @Composable
 fun AuthenticatedApp(viewModel: AuthViewModel) {
@@ -123,21 +127,22 @@ private fun AuthScreen(
                 Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text("My Tracker", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
-                Text("A little clarity for every day.", style = MaterialTheme.typography.bodyLarge)
+                IconTile(R.drawable.ic_expenses)
+                Text("My Tracker", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.headlineLarge)
                 TrackerCard {
-                    Text(title, style = MaterialTheme.typography.headlineSmall)
-                    Text(when (state.page) {
-                        AuthPage.SignIn -> "Sign in to your spending and schedule space."
+                    if (state.page != AuthPage.SignIn) Text(when (state.page) {
+                        AuthPage.SignIn -> ""
                         AuthPage.Register -> "Use an email you can open on this phone."
                         AuthPage.ForgotPassword -> "We’ll email a link to help you get back in."
                         AuthPage.NewPassword -> "Use at least 8 characters. Choose a password you haven’t used before."
-                    })
+                    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.page != AuthPage.NewPassword) {
                         OutlinedTextField(
                             email, { email = it }, label = { Text("Email") }, singleLine = true,
                             enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            leadingIcon = { TrackerIcon(R.drawable.ic_mail) },
                         )
                     }
                     if (state.page != AuthPage.ForgotPassword) {
@@ -177,8 +182,9 @@ private fun PasswordField(label: String, value: String, enabled: Boolean, onChan
         value, onChange, label = { Text(label) }, singleLine = true, enabled = enabled,
         modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        leadingIcon = { TrackerIcon(R.drawable.ic_lock) },
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+            IconButton(onClick = { visible = !visible }, enabled = enabled) { TrackerIcon(R.drawable.ic_eye, if (visible) "Hide password" else "Show password") }
         },
     )
 }

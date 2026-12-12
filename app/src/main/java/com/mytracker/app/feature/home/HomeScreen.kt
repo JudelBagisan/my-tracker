@@ -1,45 +1,40 @@
 package com.mytracker.app.feature.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.mytracker.app.R
-import com.mytracker.app.core.designsystem.TrackerButton
-import com.mytracker.app.core.designsystem.TrackerCard
-import com.mytracker.app.core.designsystem.TrackerHeading
-import com.mytracker.app.core.designsystem.TrackerSpacing
+import com.mytracker.app.core.designsystem.*
 
 @Composable
-fun HomeScreen(
-    onOpenExpenses: () -> Unit,
-    onOpenCalendar: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TrackerSpacing.large)) {
-        TrackerHeading(stringResource(R.string.home_title))
-        Text(stringResource(R.string.home_description), style = MaterialTheme.typography.bodyLarge)
-        TrackerCard(highlighted = true) {
-            Text(stringResource(R.string.home_spending_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.home_spending_description), style = MaterialTheme.typography.bodyLarge)
-            TrackerButton(
-                text = stringResource(R.string.open_expenses),
-                onClick = onOpenExpenses,
-                modifier = Modifier.fillMaxWidth(),
-            )
+fun HomeScreen(onOpenExpenses: () -> Unit, onOpenCalendar: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        SectionTitle("A little more clarity.", "Your everyday space")
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                TrackerIcon(R.drawable.ic_expenses)
+                Text("Make every peso\ncount.", style = MaterialTheme.typography.headlineLarge)
+                Text("Keep your daily purchases in one place.")
+                Button(onClick = onOpenExpenses, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary)) {
+                    ActionLabel(R.drawable.ic_expenses, "Open expenses")
+                }
+            }
         }
-        TrackerCard {
-            Text(stringResource(R.string.home_calendar_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.home_calendar_description), style = MaterialTheme.typography.bodyLarge)
-            TrackerButton(
-                text = stringResource(R.string.open_calendar),
-                onClick = onOpenCalendar,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Text("Your planner", style = MaterialTheme.typography.titleLarge)
+        Card(onClick = onOpenCalendar, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(R.drawable.ic_calendar)
+                Column(Modifier.weight(1f)) {
+                    Text("Calendar", style = MaterialTheme.typography.titleMedium)
+                    Text("Coming soon", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TrackerIcon(R.drawable.ic_chevron)
+            }
         }
     }
 }

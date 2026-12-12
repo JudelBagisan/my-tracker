@@ -1,8 +1,18 @@
 # Progress handoff
 
-Updated: December 11, 2026 (Asia/Manila).
+Updated: December 12, 2026 (Asia/Manila).
 
 **F03 accepted; F04 complete; F05 awaiting device check.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
+
+## UI/UX redesign delivered; awaiting review
+
+- User explicitly paused feature implementation to address excessive text, missing action icons and weak hierarchy, and requested pop-ups/modals where useful. Applied UI/UX Pro Max and Kotlin Patterns. F10 remains pending.
+- Redesigned Home, authentication, settings, placeholders, expense list/details/form and filters. Added typography hierarchy, green light/dark surfaces, outlined action icons and shorter copy. Payment/note/book are optional details; duplicate/delete use an actions menu; filters use a staged modal sheet with Apply/Reset/Close; start-screen selection uses a dialog. Data/auth/storage contracts are unchanged.
+- **54 tests passed**, zero failures/errors/skips: the existing 51 regression checks plus 3 visual/interaction cases. These verify unapplied filter dismissal, Apply, large-text settings selection and landscape action reachability. Existing create/edit/delete/Undo tests pass against the redesigned controls.
+- Native host renders were inspected for expense list (light/dark), filters, detail, form, 375dp Home/settings at 2× text and landscape Home. Images: ignored `app/build/ui-review/`. These are isolated screen renders with synthetic test data, not physical phone screenshots; modal-window captures do not composite the underlying app window.
+- Initial run failed only the three new screenshot captures because Compose's host window redraw timed out. Native Canvas capture fixed that harness issue; no behavior assertions were removed. Final log: `.tools/local-build-ui-redesign-resumed.log`.
+- Lint: **zero errors, 35 warnings** (16 dependency advisories, 18 unused resources, 1 modifier-parameter convention). Main text/hero contrast pairs measured 7.02:1–15.95:1 in light mode and 8.03:1–13.00:1 in dark mode. APK assembly and existing-key signing passed.
+- Phone review remains pending for keyboard, TalkBack, system appearance, update preservation and actual large-text behavior. See `docs/ui-redesign.md`. Keep feature development paused until the user resumes it.
 
 ## F08/F09 implemented together; awaiting phone checks
 
@@ -47,10 +57,10 @@ Updated: December 11, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK: `dist/my-tracker-dev-8.apk`, version `0.1.8-dev`, code 8, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
-- APK SHA-256: `554ea8b459a3711d849a1f6fd70ba6275dc721ada1f350694522596431cbd814` (matches the generated checksum file).
+- Latest verified APK: `dist/my-tracker-dev-9.apk`, version `0.1.9-dev`, code 9, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
+- APK SHA-256: `8bdc7004ea5d7b2600dad8eff4c84ddd49987cbc603d1ca0c10600006e8ea379` (matches the generated checksum file).
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 8 retains authentication and local preferences, adding local expense editing, duplication, deletion/Undo and filtered views. Pending-change logout confirmation can be checked with user-entered test purchases.
+- Build 9 redesigns the existing interface while retaining authentication, preferences and local expense editing, duplication, deletion/Undo and filtered views. Pending-change logout confirmation can be checked with user-entered test purchases.
 - Calendar records, insights, sharing and cloud expense synchronization remain unavailable.
 - F07 makes no Supabase schema/configuration changes. The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting; local data is preserved.
 
@@ -75,11 +85,11 @@ Updated: December 11, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Record the user's build 8 phone checks. Next implementation is **F10: server synchronization contract**, optionally split into write/pull substeps. Preserve stable retry IDs, atomic whole-purchase writes, expected-revision checks, deletion history and durable pull pagination. F07 connects the F04 personal-book RPC; real authenticated HTTP initialization still needs phone acceptance. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
+Review the user's build 9 UI feedback and phone checks. **Feature development is temporarily paused at the user's request.** When the user resumes the backlog, the next implementation is F10: server synchronization contract, optionally split into write/pull substeps. Preserve stable retry IDs, atomic whole-purchase writes, revision checks, deletion history and durable pull pagination. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **9 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
+The next distributed Android build number must be **10 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
 
 ## Environment and access
 

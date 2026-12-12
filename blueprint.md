@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: F08/F09 local expense editing and filtered views implemented together at the user's request; all 51 automated tests passed on December 11, 2026. Phone acceptance remains pending for F05–F09. F01 uses the approved local-build alternative. See `docs/progress.md`.
+Status: UI/UX redesign is the current priority at the user's request (December 12, 2026); feature implementation is temporarily paused before F10. F08/F09 functionality is retained. Phone acceptance remains pending for F05–F09 and the redesign. See `docs/ui-redesign.md` and `docs/progress.md`.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective

@@ -38,7 +38,7 @@ fun TrackerCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(TrackerSpacing.large),
+            modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(TrackerSpacing.medium),
             content = content,
         )

@@ -9,14 +9,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mytracker.app.core.designsystem.TrackerCard
+import com.mytracker.app.R
+import com.mytracker.app.core.designsystem.*
 import com.mytracker.app.core.expense.*
 import java.time.Instant
 import java.time.ZoneOffset
@@ -31,12 +34,15 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
     var discardOpen by rememberSaveable { mutableStateOf(false) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    var infoOpen by rememberSaveable { mutableStateOf(false) }
+    var actionsOpen by remember { mutableStateOf(false) }
+    var detailsOpen by rememberSaveable(draft?.id) { mutableStateOf(false) }
     val browsing = remember(state.saved, state.filter, state.page) { runCatching { browseExpenses(state.saved, state.filter, state.page) } }
     val page = browsing.getOrNull()
     val listState = rememberLazyListState()
     val mode = draft?.let { "draft-${it.id}" } ?: selected?.let { "detail-${it.expense.id.value}" } ?: "list"
     var scrollMode by rememberSaveable { mutableStateOf(mode) }
-    var scrollPage by rememberSaveable { mutableStateOf(state.page) }
+    var scrollPage by rememberSaveable { mutableIntStateOf(state.page) }
     LaunchedEffect(mode, state.error, state.page) {
         if (scrollMode != mode || state.error != null || scrollPage != state.page) listState.scrollToItem(0)
         scrollMode = mode
@@ -45,142 +51,220 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
     BackHandler(enabled = draft != null || selected != null) {
         if (draft != null) { if (!state.saving) discardOpen = true } else controller.show(null)
     }
-    LazyColumn(modifier.imePadding(), state = listState, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(modifier.imePadding(), state = listState, contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text(if (draft != null) { if (draft.editing) "Edit expense" else "New expense" } else if (selected != null) "Expense details" else "Expenses",
-                style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            SectionTitle(if (draft != null) { if (draft.editing) "Edit expense" else "New expense" }
+                else if (selected != null) "Expense details" else "Expenses") {
+                if (draft != null || selected != null) {
+                    IconButton(onClick = { if(draft != null) discardOpen = true else controller.show(null) }, enabled = !state.saving) {
+                        TrackerIcon(R.drawable.ic_back, "Back to expenses")
+                    }
+                } else {
+                    IconButton(onClick = controller::refresh, enabled = !state.loading && !state.saving) { TrackerIcon(R.drawable.ic_refresh, "Refresh expenses") }
+                    IconButton(onClick = { filtersOpen = true }) { TrackerIcon(R.drawable.ic_filter, "Filters and views") }
+                }
+            }
         }
-        state.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
-        state.notice?.let { message -> item { Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
-        if (state.undo != null && draft == null) item { OutlinedButton(onClick = controller::undoDelete, enabled = !state.saving) { Text("Undo delete") } }
+        state.error?.let { message -> item {
+            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        } }
+        if (state.undo != null && draft == null) item {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Expense deleted", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = controller::undoDelete, enabled = !state.saving) { ActionLabel(R.drawable.ic_undo, "Undo delete") }
+                }
+            }
+        }
         when {
             draft != null -> {
                 item {
-                    TrackerCard {
-                        ChoiceField("Expense book", draft.bookId, state.books.map { it.id to it.name }, !state.saving && !draft.editing) { id ->
-                            controller.edit { it.copy(bookId = id, items = it.items.map { row -> row.copy(category = null) }) }
-                        }
-                        OutlinedButton(onClick = { dateOpen = true }, enabled = !state.saving) { Text("Date: ${draft.date}") }
-                        Text("Enter the price of one item and its whole-number quantity. Amounts are in PHP.")
+                    OutlinedButton(onClick = { dateOpen = true }, enabled = !state.saving) {
+                        ActionLabel(R.drawable.ic_calendar, draft.date.toString())
                     }
                 }
                 items(draft.items, key = { it.id }) { row ->
                     TrackerCard {
                         val number = draft.items.indexOfFirst { it.id == row.id } + 1
-                        Text("Item $number", style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Item $number", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            if(draft.items.size > 1) IconButton(onClick = { controller.edit { d -> d.copy(items = d.items.filterNot { it.id == row.id }) } }, enabled = !state.saving) {
+                                TrackerIcon(R.drawable.ic_delete, "Remove item $number")
+                            }
+                        }
                         fun change(update: (ItemInput) -> ItemInput) = controller.edit { d ->
                             d.copy(items = d.items.map { if (it.id == row.id) update(it) else it })
                         }
                         OutlinedTextField(row.name, { value -> change { it.copy(name = value.take(120)) } },
                             label = { Text("Item $number name") }, singleLine = true, enabled = !state.saving, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(row.price, { value -> change { it.copy(price = value.take(24)) } },
-                            label = { Text("Unit price (PHP)") }, singleLine = true, enabled = !state.saving, modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(row.quantity, { value -> change { it.copy(quantity = value.take(6)) } },
-                            label = { Text("Quantity") }, singleLine = true, enabled = !state.saving, modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        val total = try { row.domain().total.decimalText() } catch (_: IllegalArgumentException) { null }
-                        val categories = (state.saved.flatMap { it.expense.items }.mapNotNull { it.category } +
-                            draft.items.mapNotNull { it.category }).filter { it.bookId.value == draft.bookId }
+                        val price: @Composable (Modifier) -> Unit = { fieldModifier ->
+                            OutlinedTextField(row.price, { value -> change { it.copy(price = value.take(24)) } },
+                                label = { Text("Unit price (PHP)") }, singleLine = true, enabled = !state.saving, modifier = fieldModifier,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        }
+                        val quantity: @Composable (Modifier) -> Unit = { fieldModifier ->
+                            OutlinedTextField(row.quantity, { value -> change { it.copy(quantity = value.take(6)) } },
+                                label = { Text("Quantity") }, singleLine = true, enabled = !state.saving, modifier = fieldModifier,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        }
+                        if (LocalDensity.current.fontScale >= 1.3f) { price(Modifier.fillMaxWidth()); quantity(Modifier.fillMaxWidth()) }
+                        else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { price(Modifier.weight(1.4f)); quantity(Modifier.weight(1f)) }
+                        val categories = (state.saved.flatMap { it.expense.items }.mapNotNull { it.category } + draft.items.mapNotNull { it.category })
+                            .filter { it.bookId.value == draft.bookId }
                         val names = (listOf("Food", "Transport", "Bills", "Shopping", "Health", "Other") + categories.map { it.name }).distinct()
                         ChoiceField("Category", row.category?.name.orEmpty(), listOf("" to "Uncategorized") + names.map { it to it }, !state.saving) { name ->
                             change { it.copy(category = if (name.isEmpty()) null else categories.firstOrNull { c -> c.name == name } ?:
                                 ExpenseCategory(ExpenseId(java.util.UUID.nameUUIDFromBytes((draft.bookId + ":" + name).toByteArray(Charsets.UTF_8)).toString()), ExpenseId(draft.bookId), name)) }
                         }
-                        Text(if (total == null) "Complete this item to calculate its total." else "Item total: ₱$total")
-                        if (draft.items.size > 1) TextButton(onClick = { controller.edit { d -> d.copy(items = d.items.filterNot { it.id == row.id }) } },
-                            enabled = !state.saving) { Text("Remove item $number") }
+                        val total = runCatching { row.domain().total.decimalText() }.getOrNull()
+                        Text(total?.let { "Item total: ₱$it" } ?: "Enter item details", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 item {
                     OutlinedButton(onClick = { controller.edit { it.copy(items = it.items + ItemInput()) } },
-                        enabled = !state.saving && draft.items.size < ExpenseLimits.MAX_ITEMS, modifier = Modifier.fillMaxWidth()) { Text("Add another item") }
+                        enabled = !state.saving && draft.items.size < ExpenseLimits.MAX_ITEMS, modifier = Modifier.fillMaxWidth()) {
+                        ActionLabel(R.drawable.ic_add, "Add another item")
+                    }
                 }
                 item {
-                    TrackerCard {
-                        ChoiceField("Payment method", draft.payment.name, PaymentMethod.entries.map { it.name to it.name.replace('_',' ').lowercase().replaceFirstChar(Char::uppercase) }, !state.saving) { value ->
-                            controller.edit { it.copy(payment = PaymentMethod.valueOf(value)) }
+                    TextButton(onClick = { detailsOpen = !detailsOpen }) {
+                        ActionLabel(if(detailsOpen) R.drawable.ic_close else R.drawable.ic_add, if(detailsOpen) "Hide optional details" else "Payment, note & book")
+                    }
+                    if(detailsOpen) TrackerCard {
+                        ChoiceField("Payment method", draft.payment.name, PaymentMethod.entries.map { it.name to it.name.replace('_',' ').lowercase().replaceFirstChar(Char::uppercase) }, !state.saving) {
+                            value -> controller.edit { it.copy(payment = PaymentMethod.valueOf(value)) }
                         }
                         OutlinedTextField(draft.note, { value -> controller.edit { it.copy(note = value.take(1000)) } },
                             label = { Text("Note (optional)") }, enabled = !state.saving, modifier = Modifier.fillMaxWidth())
-                        val total = try { draft.domain().total.decimalText() } catch (_: IllegalArgumentException) { null }
-                        Text(if (total == null) "Grand total: complete valid items" else "Grand total: ₱$total", style = MaterialTheme.typography.titleLarge)
-                        Text("Saved expenses stay on this phone until cloud sync is available. Unsaved drafts are kept only while the app stays open.")
-                        Button(onClick = controller::save, enabled = !state.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text(if (state.saving) "Saving…" else "Save expense")
+                        ChoiceField("Expense book", draft.bookId, state.books.map { it.id to it.name }, !state.saving && !draft.editing) { id ->
+                            controller.edit { it.copy(bookId = id, items = it.items.map { row -> row.copy(category = null) }) }
                         }
-                        TextButton(onClick = { discardOpen = true }, enabled = !state.saving) { Text("Cancel") }
+                    }
+                }
+                item {
+                    TrackerCard(highlighted = true) {
+                        val total = runCatching { draft.domain().total.decimalText() }.getOrNull()
+                        Text("Grand total", style = MaterialTheme.typography.labelLarge)
+                        Text(total?.let { "₱$it" } ?: "—", style = MaterialTheme.typography.displaySmall)
+                        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        Button(onClick = controller::save, enabled = !state.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                            ActionLabel(R.drawable.ic_check, if (state.saving) "Saving…" else "Save expense")
+                        }
+                        Text("Saved on this phone", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             selected != null -> {
                 item {
-                    TrackerCard {
-                        Text("₱${selected.expense.total.decimalText()}", style = MaterialTheme.typography.headlineMedium)
-                        Text(selected.expense.date.toString())
-                        Text(state.books.firstOrNull { it.id == selected.expense.bookId.value }?.name ?: "Expense book")
-                        Text(if (selected.pending) "Pending sync · saved on this phone" else "Saved on this phone")
-                        Text("Payment: ${selected.expense.paymentMethod.name.replace('_',' ').lowercase()}")
-                        if (selected.expense.note.isNotEmpty()) Text(selected.expense.note)
-                        OutlinedButton(onClick = { controller.openExisting(false) }, enabled = !state.saving) { Text("Edit expense") }
-                        OutlinedButton(onClick = { controller.openExisting(true) }, enabled = !state.saving) { Text("Duplicate expense") }
-                        TextButton(onClick = { deleteOpen = true }, enabled = !state.saving) { Text("Delete expense") }
-                        TextButton(onClick = { controller.show(null) }) { Text("Back to expenses") }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Purchase total", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                Box {
+                                    IconButton(onClick = { actionsOpen = true }, enabled = !state.saving) { TrackerIcon(R.drawable.ic_more, "Expense actions") }
+                                    DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                                        DropdownMenuItem(text = { Text("Duplicate expense") }, leadingIcon = { TrackerIcon(R.drawable.ic_copy) },
+                                            onClick = { actionsOpen = false; controller.openExisting(true) })
+                                        DropdownMenuItem(text = { Text("Delete expense", color = MaterialTheme.colorScheme.error) }, leadingIcon = { TrackerIcon(R.drawable.ic_delete) },
+                                            onClick = { actionsOpen = false; deleteOpen = true })
+                                    }
+                                }
+                            }
+                            Text("₱${selected.expense.total.decimalText()}", style = MaterialTheme.typography.displaySmall)
+                            ActionLabel(R.drawable.ic_calendar, selected.expense.date.toString())
+                        }
                     }
                 }
+                item {
+                    Button(onClick = { controller.openExisting(false) }, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) {
+                        ActionLabel(R.drawable.ic_edit, "Edit expense")
+                    }
+                }
+                item { Text("Items", style = MaterialTheme.typography.titleLarge) }
                 items(selected.expense.items, key = { it.id.value }) { row ->
                     TrackerCard {
                         Text(row.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${row.quantity} × ₱${row.unitPrice.decimalText()}")
-                        Text("₱${row.total.decimalText()}")
-                        Text(row.category?.name ?: "Uncategorized")
+                        Text("${row.quantity} × ₱${row.unitPrice.decimalText()} · ${row.category?.name ?: "Uncategorized"}",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("₱${row.total.decimalText()}", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                item {
+                    TrackerCard {
+                        ActionLabel(R.drawable.ic_expenses, state.books.firstOrNull { it.id == selected.expense.bookId.value }?.name ?: "Expense book")
+                        Text(selected.expense.paymentMethod.name.replace('_',' ').lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium)
+                        if(selected.expense.note.isNotBlank()) Text(selected.expense.note)
+                        Text(if(selected.pending) "Pending sync" else "Saved on this phone", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             else -> {
-                item {
-                    Text("Your local purchases. Cloud synchronization is coming later.")
-                    Button(onClick = controller::start, enabled = !state.loading && state.books.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Add expense") }
-                    TextButton(onClick = controller::refresh, enabled = !state.loading) { Text("Refresh / retry") }
-                    OutlinedButton(onClick = { filtersOpen = !filtersOpen }) { Text(if (filtersOpen) "Hide filters" else "Filters and views") }
-                    if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else if (state.error == null && state.saved.isEmpty()) Text("No expenses yet. Add your first purchase.")
+                if(state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if(page != null && !state.loading && state.error == null) item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if(state.filter.categoryId.isEmpty()) "Total spending" else "Matching items total", style = MaterialTheme.typography.labelLarge)
+                            Text("₱${page.totalText}", style = MaterialTheme.typography.displaySmall)
+                            Text("${page.count} purchases · ${state.filter.period.name.lowercase().replaceFirstChar(Char::uppercase)}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
-                if (filtersOpen) item { ExpenseFilterControls(state, controller) }
                 item {
-                    if (browsing.isFailure) Text(browsing.exceptionOrNull()?.message ?: "Enter valid filter values.", color = MaterialTheme.colorScheme.error)
-                    else if (!state.loading && state.error == null && page != null) {
-                        Text("${page.count} matching purchases · ${if (state.filter.categoryId.isEmpty()) "Purchase total" else "Matching items total"}: ₱${page.totalText}")
-                        if (state.saved.isNotEmpty() && page.count == 0) Text("No expenses match these filters. Clear filters to see all purchases.")
+                    Button(onClick = controller::start, enabled = !state.loading && !state.saving && state.books.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel(R.drawable.ic_add, "Add expense") }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Purchases", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { filtersOpen = true }) { ActionLabel(R.drawable.ic_filter, "Filters") }
+                    }
+                    TextButton(onClick = { infoOpen = true }) { ActionLabel(R.drawable.ic_phone, "Saved on this phone") }
+                    if (state.filter != ExpenseFilter()) TextButton(onClick = { controller.filter(ExpenseFilter()) }) { Text("Clear filters") }
+                }
+                if(browsing.isFailure) item { Text("Check your filters.", color = MaterialTheme.colorScheme.error) }
+                if(page?.count == 0 && !state.loading && state.error == null) item {
+                    TrackerCard {
+                        IconTile(if(state.saved.isEmpty()) R.drawable.ic_expenses else R.drawable.ic_search)
+                        Text(if(state.saved.isEmpty()) "Your first expense starts here" else "No matching expenses", style = MaterialTheme.typography.titleLarge)
+                        Text(if(state.saved.isEmpty()) "Tap Add expense to get started." else "Try a different search or clear your filters.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 items(page?.rows.orEmpty(), key = { it.saved.expense.id.value }) { match ->
-                    val saved = match.saved
-                    Card(onClick = { controller.show(saved.expense.id.value) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(saved.expense.items.first().name, style = MaterialTheme.typography.titleMedium)
-                            Text("${saved.expense.date} · ${saved.expense.items.size} item(s)")
-                            Text("₱${saved.expense.total.decimalText()}", style = MaterialTheme.typography.titleLarge)
-                            if (state.filter.categoryId.isNotEmpty()) Text("Matching items: ₱${match.matchingTotal.decimalText()}")
-                            Text(if (saved.pending) "Pending sync · on this phone" else "On this phone")
-                            Text("View details")
+                    val expense = match.saved.expense
+                    Card(onClick = { controller.show(expense.id.value) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconTile(R.drawable.ic_expenses)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(expense.items.first().name, style = MaterialTheme.typography.titleMedium)
+                                Text("${expense.date} · ${expense.items.size} item(s)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("₱${expense.total.decimalText()}", style = MaterialTheme.typography.titleLarge)
+                                if(state.filter.categoryId.isNotEmpty()) Text("Matching: ₱${match.matchingTotal.decimalText()}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            TrackerIcon(R.drawable.ic_chevron)
                         }
                     }
                 }
                 if (page != null && page.pages > 1) item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { controller.page(page.page - 1) }, enabled = page.page > 0) { Text("Previous") }
-                        Text("${page.page + 1} / ${page.pages}")
-                        OutlinedButton(onClick = { controller.page(page.page + 1) }, enabled = page.page + 1 < page.pages) { Text("Next") }
+                        Text("Page ${page.page + 1} of ${page.pages}", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { controller.page(page.page - 1) }, enabled = page.page > 0) { Text("Previous") }
+                            OutlinedButton(onClick = { controller.page(page.page + 1) }, enabled = page.page + 1 < page.pages) { Text("Next") }
+                        }
                     }
                 }
             }
         }
     }
-    if (deleteOpen && selected != null) AlertDialog(onDismissRequest = { deleteOpen = false },
-        title = { Text("Delete this expense?") }, text = { Text("It will be removed from your list. Undo is available until another deletion or app close.") },
-        confirmButton = { TextButton(onClick = { deleteOpen = false; controller.deleteSelected() }, enabled = !state.saving) { Text("Confirm delete") } },
+    if(filtersOpen) ExpenseFilterSheet(state, onDismiss = { filtersOpen = false }) { controller.filter(it); filtersOpen = false }
+    if(infoOpen) AlertDialog(onDismissRequest = { infoOpen = false }, icon = { TrackerIcon(R.drawable.ic_info) },
+        title = { Text("Saved on this phone") }, text = { Text("Your expenses stay on this device. Cloud sync is not available yet. Keep the app installed to preserve your data.") },
+        confirmButton = { TextButton(onClick = { infoOpen = false }) { Text("Got it") } })
+    if (deleteOpen && selected != null) AlertDialog(onDismissRequest = { deleteOpen = false }, icon = { TrackerIcon(R.drawable.ic_delete) },
+        title = { Text("Delete this expense?") }, text = { Text("You can undo until another deletion or app close.") },
+        confirmButton = { TextButton(onClick = { deleteOpen = false; controller.deleteSelected() }, enabled = !state.saving) { Text("Confirm delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Keep expense") } })
     if (dateOpen && draft != null) {
         val picker = rememberDatePickerState(initialSelectedDateMillis = draft.date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(), yearRange = 1..9999)
@@ -192,7 +276,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
         }, dismissButton = { TextButton(onClick = { dateOpen = false }) { Text("Cancel") } }) { DatePicker(picker) }
     }
     if (discardOpen && draft != null) AlertDialog(onDismissRequest = { discardOpen = false },
-        title = { Text("Discard this draft?") }, text = { Text("This expense has not been saved.") },
+        title = { Text("Discard changes?") }, text = { Text("Your unsaved changes will be lost.") },
         confirmButton = { TextButton(onClick = { controller.discard(); discardOpen = false }) { Text("Discard draft") } },
         dismissButton = { TextButton(onClick = { discardOpen = false }) { Text("Keep editing") } })
 }
@@ -201,8 +285,12 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
 internal fun ChoiceField(label: String, value: String, choices: List<Pair<String,String>>, enabled: Boolean, select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ${choices.firstOrNull { it.first == value }?.second.orEmpty()}")
+        OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(choices.firstOrNull { it.first == value }?.second.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+            }
+            TrackerIcon(R.drawable.ic_down)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { (id, title) -> DropdownMenuItem(text = { Text(title) }, onClick = { select(id); open = false }) }

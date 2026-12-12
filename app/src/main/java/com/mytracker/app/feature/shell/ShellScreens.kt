@@ -1,89 +1,89 @@
 package com.mytracker.app.feature.shell
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.mytracker.app.AppDestination
 import com.mytracker.app.BuildConfig
 import com.mytracker.app.R
-import com.mytracker.app.core.designsystem.ContentState
-import com.mytracker.app.core.designsystem.TrackerCard
-import com.mytracker.app.core.designsystem.TrackerHeading
-import com.mytracker.app.core.designsystem.TrackerSpacing
-import com.mytracker.app.core.designsystem.TrackerStateCard
+import com.mytracker.app.core.designsystem.*
 
 @Composable
 fun FeaturePlaceholder(destination: AppDestination, modifier: Modifier = Modifier) {
-    val description = when (destination) {
-        AppDestination.Expenses -> R.string.expenses_description
-        AppDestination.Calendar -> R.string.calendar_description
-        AppDestination.Insights -> R.string.insights_description
-        AppDestination.Shared -> R.string.shared_description
-        AppDestination.Home -> error("Home has its own screen")
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TrackerSpacing.large)) {
-        TrackerHeading(stringResource(destination.label))
-        TrackerStateCard(
-            state = ContentState.Empty,
-            title = stringResource(R.string.coming_soon),
-            description = stringResource(description),
-        )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        SectionTitle(stringResource(destination.label))
+        TrackerCard {
+            IconTile(destination.icon)
+            Text("Something to look forward to", style = MaterialTheme.typography.titleLarge)
+            Text(when(destination) {
+                AppDestination.Calendar -> "Your plans and reminders will live here."
+                AppDestination.Insights -> "Your spending patterns, at a glance."
+                AppDestination.Shared -> "A space to track together."
+                else -> "Your purchases, in one place."
+            }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Coming soon", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
 @Composable
-fun SettingsScreen(
-    accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
-    startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TrackerSpacing.large)) {
-        TrackerHeading(stringResource(R.string.settings_heading))
+fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
+    startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    var chooseStart by rememberSaveable { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         TrackerCard {
-            Text("Your account", style = MaterialTheme.typography.titleLarge)
-            Text(accountEmail)
-            authMessage?.let { Text(it) }
-            OutlinedButton(onClick = onSignOut, enabled = !accountBusy) {
-                Text(if (signingOut) "Signing out…" else "Sign out")
-            }
-        }
-        TrackerCard {
-            Text("Start screen", style = MaterialTheme.typography.titleLarge)
-            Text("Choose where to start next time you open the app. Saved on this phone for your account.")
-            AppDestination.entries.forEach { destination ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .selectable(selected = startDestination == destination.name, enabled = !accountBusy,
-                            role = Role.RadioButton, onClick = { onStartDestinationChange(destination.name) }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = startDestination == destination.name, onClick = null, enabled = !accountBusy)
-                    Text(stringResource(destination.label))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(R.drawable.ic_shared)
+                Column(Modifier.weight(1f)) {
+                    Text("Your account", style = MaterialTheme.typography.titleMedium)
+                    Text(accountEmail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            authMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = onSignOut, enabled = !accountBusy) {
+                ActionLabel(R.drawable.ic_logout, if(signingOut) "Signing out…" else "Sign out")
+            }
+        }
+        Text("Preferences", style = MaterialTheme.typography.titleLarge)
+        Card(onClick = { chooseStart = true }, enabled = !accountBusy, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TrackerIcon(R.drawable.ic_home)
+                Column(Modifier.weight(1f)) {
+                    Text("Start screen", style = MaterialTheme.typography.titleMedium)
+                    Text(startDestination, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TrackerIcon(R.drawable.ic_chevron)
+            }
         }
         TrackerCard {
-            Text("On this phone", style = MaterialTheme.typography.titleLarge)
-            Text("Pending changes: $pendingCount")
-            Text("Cloud synchronization is coming in a later update. Your start-screen preference stays on this phone.")
+            ActionLabel(R.drawable.ic_phone, "On this phone")
+            Text("$pendingCount pending changes", style = MaterialTheme.typography.titleLarge)
+            Text("Cloud sync is not available yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TrackerCard {
-            Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.build_label, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyMedium)
-        }
+        Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if(chooseStart) AlertDialog(onDismissRequest = { chooseStart = false }, title = { Text("Start screen") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Where would you like to start?", style = MaterialTheme.typography.bodyMedium)
+                AppDestination.entries.forEach { destination ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = startDestination == destination.name,
+                        enabled = !accountBusy, role = Role.RadioButton, onClick = { onStartDestinationChange(destination.name); chooseStart = false }),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TrackerIcon(destination.icon)
+                        Text(stringResource(destination.label), Modifier.weight(1f))
+                        RadioButton(selected = startDestination == destination.name, onClick = null)
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { chooseStart = false }) { Text("Close") } })
 }
