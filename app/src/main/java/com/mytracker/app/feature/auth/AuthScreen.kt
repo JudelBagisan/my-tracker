@@ -45,9 +45,10 @@ import com.mytracker.app.core.designsystem.IconTile
 import com.mytracker.app.core.designsystem.TrackerIcon
 import com.mytracker.app.R
 import androidx.compose.material3.IconButton
+import com.mytracker.app.core.sync.UploadState
 
 @Composable
-fun AuthenticatedApp(viewModel: AuthViewModel) {
+fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when {
         state.session.loading || state.processingLink -> Surface(Modifier.fillMaxSize()) {
@@ -77,6 +78,8 @@ fun AuthenticatedApp(viewModel: AuthViewModel) {
                 onSignOut = viewModel::signOut,
                 startDestination = state.localData.startDestination,
                 pendingCount = state.localData.pendingCount,
+                upload = upload.takeIf { it.account == state.session.userId } ?: UploadState(),
+                retryUpload = { state.session.userId?.let(retry) },
                 onStartDestinationChange = viewModel::setStartDestination,
                 expenses = viewModel.expenses,
             )
@@ -87,7 +90,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel) {
         AlertDialog(
             onDismissRequest = viewModel::cancelSignOut,
             title = { Text("Unsynced changes on this phone") },
-            text = { Text("${state.logoutPendingCount} changes have not reached the cloud. Signing out will delete these local changes. Stay signed in to keep them.") },
+            text = { Text("${state.logoutPendingCount} changes are pending. Signing out clears this phone’s purchases and discards pending changes. This version can’t download uploaded copies yet.") },
             confirmButton = { TextButton(onClick = viewModel::discardPendingAndSignOut, enabled = !state.busy) { Text("Discard and sign out") } },
             dismissButton = { TextButton(onClick = viewModel::cancelSignOut, enabled = !state.busy) { Text("Stay signed in") } },
         )

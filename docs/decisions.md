@@ -128,6 +128,15 @@
 - Use staged filters in a modal sheet, detail overflow actions, a start-screen chooser and existing confirmation dialogs. Preserve data-loss explanations and account safety confirmations.
 - Test actual Compose flows and host-rendered layouts. Host screenshots are test fixtures, not phone acceptance; verify the Redmi 10C keyboard, TalkBack and updates separately.
 
+## F10 and F11 — December 12, 2026
+
+- The user resumed the backlog for two features. Implement the server protocol and Android uploads in this batch. Downloads and conflict resolution remain F12 and F13.
+- Serialize authenticated writes on each owner book and membership. Keep a per-book history of immutable snapshots and operation fingerprints. An update cannot overwrite a later edit, and retrying an acknowledged operation returns its original revision and cursor. Retain receipts and tombstones until a full-replay replacement is defined.
+- Public functions use invoker rights. The private routines validate the JWT subject and current owner membership. Direct expense writes are revoked to prevent bypassing version checks or the change feed. The private history intentionally denies all direct client access.
+- Use one process-owned authentication and storage session for both the Activity and WorkManager. Scope requests and cancellation to the account. Use connected work, five attempts per transient failure sequence and manual retry. Preserve all local changes on conflict and block later operations until the head is accepted.
+- Preserve purchase books under their own account after session loss while F12 is unavailable. Explicit sign-out still clears the protected cache and warns about the absence of downloads.
+- The remote concurrency fixture was declined by automatic review. A separate, disposable local PostgreSQL instance ran the competing requests against the same migration instead. Hosted checks used rollback-only fixtures.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

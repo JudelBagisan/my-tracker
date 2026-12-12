@@ -16,6 +16,8 @@ import com.mytracker.app.AppDestination
 import com.mytracker.app.BuildConfig
 import com.mytracker.app.R
 import com.mytracker.app.core.designsystem.*
+import com.mytracker.app.core.sync.UploadState
+import com.mytracker.app.core.sync.UploadPhase
 
 @Composable
 fun FeaturePlaceholder(destination: AppDestination, modifier: Modifier = Modifier) {
@@ -37,8 +39,10 @@ fun FeaturePlaceholder(destination: AppDestination, modifier: Modifier = Modifie
 
 @Composable
 fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
-    startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit, modifier: Modifier = Modifier,
+    upload: UploadState = UploadState(), retryUpload: () -> Unit = {}) {
     var chooseStart by rememberSaveable { mutableStateOf(false) }
+    var confirmLogout by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         TrackerCard {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -49,7 +53,7 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
                 }
             }
             authMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = onSignOut, enabled = !accountBusy) {
+            OutlinedButton(onClick = { if (pendingCount == 0) confirmLogout = true else onSignOut() }, enabled = !accountBusy) {
                 ActionLabel(R.drawable.ic_logout, if(signingOut) "Signing out…" else "Sign out")
             }
         }
@@ -65,12 +69,19 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
             }
         }
         TrackerCard {
-            ActionLabel(R.drawable.ic_phone, "On this phone")
-            Text("$pendingCount pending changes", style = MaterialTheme.typography.titleLarge)
-            Text("Cloud sync is not available yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ActionLabel(R.drawable.ic_phone, "Expense uploads")
+            Text(upload.label(pendingCount), style = MaterialTheme.typography.titleLarge)
+            if (pendingCount > 0) OutlinedButton(onClick = retryUpload, enabled = upload.phase != UploadPhase.UPLOADING) {
+                ActionLabel(R.drawable.ic_refresh, "Retry upload")
+            }
+            Text("Cloud downloads aren’t available yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out?") },
+        text = { Text("This clears purchases from this phone. Uploaded copies stay in the cloud, but this version can’t download them yet.") },
+        confirmButton = { TextButton(onClick = { confirmLogout = false; onSignOut() }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Stay signed in") } })
     if(chooseStart) AlertDialog(onDismissRequest = { chooseStart = false }, title = { Text("Start screen") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

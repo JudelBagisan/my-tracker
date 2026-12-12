@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.catch
 
 data class ItemInput(val id: String = UUID.randomUUID().toString(), val name: String = "", val price: String = "", val quantity: String = "1",
     val category: ExpenseCategory? = null) {
@@ -36,13 +37,30 @@ class ExpenseController(private val scope: CoroutineScope) {
     val state = mutableState.asStateFlow()
     private var source: ExpenseDataSource? = null
     private var task: Job? = null
+    private var pendingTask: Job? = null
     private var generation = 0
     private var deleteAttempt: Pair<String, String>? = null
     private var undoAttempt: String? = null
 
     fun bind(value: ExpenseDataSource?) {
         generation++; task?.cancel(); source = value; deleteAttempt = null; undoAttempt = null; mutableState.value = ExpenseUiState()
-        if (value != null) refresh()
+        pendingTask?.cancel()
+        if (value != null) {
+            refresh()
+            val epoch = generation
+            pendingTask = scope.launch {
+                value.pendingIds().catch { error ->
+                    if (error is CancellationException) throw error
+                    // Refresh reloads the local state if the handle closed during a switch.
+                }.collect { ids ->
+                    if (generation == epoch) mutableState.update { current ->
+                        current.copy(saved = current.saved.map { row ->
+                            row.copy(pending = row.expense.id.value in ids)
+                        })
+                    }
+                }
+            }
+        }
     }
     fun refresh() {
         val bound = source ?: return
@@ -139,7 +157,7 @@ class ExpenseController(private val scope: CoroutineScope) {
                     saved = (current.saved.filterNot { it.expense.id == expense.id } + SavedExpense(expense, true,
                         current.books.firstOrNull { it.id == expense.bookId.value }?.ownerId))
                         .sortedWith(compareByDescending<SavedExpense> { it.expense.date }.thenBy { it.expense.id.value }),
-                    notice = "Saved on this phone. Cloud sync is not available yet.") }
+                    notice = "Saved on this phone.") }
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
                 if (epoch == generation) mutableState.update { it.copy(error = "Could not save. Your draft is kept; try again.") }

@@ -32,6 +32,8 @@ data class AuthUiState(
 class AuthViewModel(
     localFactory: (CoroutineScope) -> LocalDataController,
     private val expenseSourceFactory: ((String, LocalDataController, AuthRepository) -> ExpenseDataSource)? = null,
+    private val processOwned: Boolean = false,
+    private val onAccountReady: (String) -> Unit = {},
     repositoryFactory: (CoroutineScope) -> AuthRepository,
 ) : ViewModel() {
     private val repository = repositoryFactory(viewModelScope)
@@ -54,11 +56,14 @@ class AuthViewModel(
         if (account == expenseAccount) return
         expenseAccount = account
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
+        if (account != null && current.localData.pendingCount > 0) onAccountReady(account)
     }
 
     init {
         viewModelScope.launch {
             repository.session.collectLatest { session ->
+                val recovered = state.value.session.refreshFailed && !session.refreshFailed &&
+                    state.value.session.userId == session.userId
                 mutableState.update {
                     it.copy(session = session,
                         logoutPendingCount = if (it.session.userId == session.userId) it.logoutPendingCount else 0,
@@ -69,7 +74,9 @@ class AuthViewModel(
                     })
                 }
                 bindExpenses()
-                if (!logoutInProgress) localData.switchAccount(session.userId)
+                if (!logoutInProgress && !session.loading) localData.switchAccount(session.userId)
+                if (recovered && !logoutInProgress && !session.needsNewPassword && localData.state.value.pendingCount > 0)
+                    session.userId?.let(onAccountReady)
             }
         }
         viewModelScope.launch {
@@ -191,6 +198,7 @@ class AuthViewModel(
     }
 
     override fun onCleared() {
+        if (processOwned) return // WorkManager shares the process session and storage.
         // A bounded resource cleanup must outlive cancellation of the UI scope.
         viewModelScope.launch(NonCancellable) {
             try { localData.close() } finally { repository.close() }

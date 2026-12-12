@@ -26,6 +26,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +37,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import com.mytracker.app.core.sync.UploadQueue
+import com.mytracker.app.core.sync.UploadReceipt
 
 /** One active, account-bound handle. Old handles fail closed after switch/logout. */
 class AccountStorage(
@@ -54,8 +65,15 @@ class AccountStorage(
         val preferenceJob: Job,
     ) { var observation: Job? = null }
 
-    override suspend fun switchAccount(accountId: String?) = withContext(NonCancellable + Dispatchers.IO) {
+    override suspend fun switchAccount(accountId: String?) = open(accountId) { true }
+
+    /** A cold worker may reopen the current account, never displace a different active one. */
+    internal suspend fun openForUpload(accountId: String, authorized: () -> Boolean) =
+        open(accountId) { authorized() && (active == null || active?.accountId == accountId) }
+
+    private suspend fun open(accountId: String?, authorized: () -> Boolean) = withContext(NonCancellable + Dispatchers.IO) {
         mutex.withLock {
+            if (!authorized()) return@withLock
             if (active?.accountId == accountId && (accountId == null || state.value.ready)) return@withLock
             // Mask old UI immediately, before disk cleanup or opening another account.
             mutableState.value = LocalDataState(accountId)
@@ -107,7 +125,7 @@ class AccountStorage(
         return AccountRepository(session)
     }
 
-    inner class AccountRepository internal constructor(private val token: Any) {
+    inner class AccountRepository internal constructor(private val token: Any) : UploadQueue {
         private suspend fun <T> access(block: suspend (Session) -> T): T = mutex.withLock {
             val session = active
             check(session != null && session === token && state.value.ready) { "This account session has closed" }
@@ -116,6 +134,42 @@ class AccountStorage(
 
         suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
         suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
+        override suspend fun head() = access { it.database.records().head() }
+        internal fun pendingIds() = flow {
+            emitAll(access { it.database.records().observePayloads() })
+        }.map { payloads ->
+            payloads.mapNotNull { body ->
+                val json = Json.parseToJsonElement(body).jsonObject
+                if (json["action"]?.jsonPrimitive?.content == "upsert_expense")
+                    json["id"]?.jsonPrimitive?.content else null
+            }.toSet()
+        }.flowOn(Dispatchers.IO)
+
+        override suspend fun acknowledge(operation: PendingOperation, receipt: UploadReceipt) = access { session ->
+            session.database.withTransaction {
+                val records = session.database.records()
+                check(records.head() == operation)
+                val payload = Json.parseToJsonElement(operation.payload).jsonObject
+                check(receipt.operationId == operation.operationId && receipt.bookId == operation.recordId &&
+                    receipt.expenseId == payload.getValue("id").jsonPrimitive.content)
+                val expenses = session.database.expenses()
+                val current = checkNotNull(expenses.expense(receipt.expenseId))
+                check(current.bookId == receipt.bookId && receipt.revision > (current.serverRevision ?: 0L))
+                // Preserve edits and tombstones created while this network request was in flight.
+                expenses.putExpense(current.copy(serverRevision = receipt.revision))
+                check(records.acknowledge(operation.operationId) == 1)
+                // Only the next mutation for THIS purchase can inherit this acknowledgement.
+                val next = records.pending().firstOrNull { row ->
+                    row.recordId == receipt.bookId &&
+                        Json.parseToJsonElement(row.payload).jsonObject["id"]?.jsonPrimitive?.content == receipt.expenseId
+                }
+                if (next != null) {
+                    val body = Json.parseToJsonElement(next.payload).jsonObject
+                    val rebased = JsonObject(body + ("expected_revision" to JsonPrimitive(receipt.revision)))
+                    check(records.rebase(next.operationId, rebased.toString()) == 1)
+                }
+            }
+        }
 
         /** Cache verified server identities without creating a local mutation. */
         suspend fun cacheCollections(records: List<LocalCollection>) = access { session ->

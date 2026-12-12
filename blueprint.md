@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Status: UI/UX redesign is the current priority at the user's request (December 12, 2026); feature implementation is temporarily paused before F10. F08/F09 functionality is retained. Phone acceptance remains pending for F05–F09 and the redesign. See `docs/ui-redesign.md` and `docs/progress.md`.
+The user resumed development for F10 and F11 on December 12, 2026. The redesigned UI remains in place. See [upload behavior and verification](docs/expense-sync.md) and [progress](docs/progress.md). Phone acceptance remains pending for the redesign and the expense workflows.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** A user-requested batch overrides this default; the December 11 session covers F08 and F09 only. Do not automatically implement the next card.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The December 12 batch covers F10 and F11.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -384,7 +384,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F10 — Server synchronization contract
 
-- Status: pending
+- Status: done
+- Verified the deployed owner-only write and paginated pull endpoints with 20 rollback-only checks, anonymous API checks and concurrent local PostgreSQL transactions. See [the protocol](docs/expense-sync.md).
 - Depends on: F06.
 - Scope: expense transaction endpoint, operation deduplication, revision checks, deletion markers, and a durable paginated pull protocol. Use authenticated owner access initially.
 - Acceptance: retries do not duplicate data; partial item writes roll back; stale writes are rejected; concurrent commits and pagination do not lose changes.
@@ -392,7 +393,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F11 — Expense upload worker
 
-- Status: pending
+- Status: awaiting_device_check
+- Android queues authenticated connected uploads, advances revisions on matching receipts and exposes status and manual retry. Physical device verification remains open.
 - Depends on: F08, F10.
 - Scope: authenticated outbox processing, WorkManager constraints, bounded retries/backoff, manual retry, and sync status display.
 - Acceptance: offline changes upload after reconnect; interruption/retry does not duplicate purchases; auth or validation failures do not retry forever; account switching stops old-account work.

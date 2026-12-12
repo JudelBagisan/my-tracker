@@ -49,6 +49,7 @@ import com.mytracker.app.feature.shell.FeaturePlaceholder
 import com.mytracker.app.feature.shell.SettingsScreen
 import com.mytracker.app.feature.expenses.ExpenseController
 import com.mytracker.app.feature.expenses.ExpenseScreen
+import com.mytracker.app.core.sync.UploadState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +57,7 @@ fun MyTrackerApp(
     accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
     startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
     expenses: ExpenseController,
+    upload: UploadState, retryUpload: () -> Unit,
 ) {
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -142,14 +144,14 @@ fun MyTrackerApp(
                     .padding(TrackerSpacing.large)
                 when {
                     settingsOpen -> SettingsScreen(accountEmail, authMessage, accountBusy, signingOut, onSignOut,
-                        startDestination, pendingCount, onStartDestinationChange, contentModifier)
+                        startDestination, pendingCount, onStartDestinationChange, contentModifier, upload, retryUpload)
                     destination == AppDestination.Home -> HomeScreen(
                         modifier = contentModifier,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },
                         onOpenCalendar = { destinationName = AppDestination.Calendar.name },
                     )
                     destination == AppDestination.Expenses -> ExpenseScreen(expenses,
-                        Modifier.widthIn(max = 720.dp).fillMaxSize())
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(), pendingCount, upload, retryUpload)
                     else -> FeaturePlaceholder(destination, contentModifier)
                 }
             }

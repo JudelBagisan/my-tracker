@@ -2,17 +2,27 @@
 
 Updated: December 12, 2026 (Asia/Manila).
 
-**F03 accepted; F04 complete; F05 awaiting device check.** F01 uses the approved local-build alternative. Detailed F02 accessibility observations remain unreported; the core shell and authentication phone sequence have overall user acceptance.
+**F10 deployed. F11 implemented and awaiting phone verification.** Build 10 retains the redesigned UI. F05–F09 and the redesign also await detailed device checks. The user accepted the core shell and authentication sequence through F03.
+
+## F10 and F11 expense uploads
+
+- The user resumed feature implementation for two cards. Applied the repository's Kotlin Patterns, Coroutines/Flow, Supabase and PostgreSQL skills. See [expense sync](expense-sync.md) for the contract, limits and Redmi 10C checks.
+- Applied `20261212135955_expense_sync_contract.sql` to development Supabase and verified the local migration matches. The owner-only functions handle atomic purchase writes, replay-safe receipts, stale revisions, deletion history and ordered pages. Authenticated users can no longer bypass the protocol with direct writes.
+- Passed **20 hosted SQL checks** in a rolled-back transaction and **6 anonymous Data API checks**. Overlapping transactions on disposable local PostgreSQL verified ordering, cursor visibility, duplicate requests and competing writes. No test accounts or purchases were left on the hosted project.
+- The private history table deliberately denies direct access through [RLS without a client policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy). The advisor also flagged five [unused indexes](https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index) and the existing disabled [leaked-password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection). Auth settings remain unchanged.
+- Android uses WorkManager for connected, account-specific uploads. Each acknowledgement advances the next queued revision for that purchase. A conflict pauses the queue. Expenses and Settings show pending changes and allow manual retry.
+- **61 Android tests passed**, with no failures, errors or skips. Lint reported zero errors and 37 warnings, including 17 version advisories, 18 unused resources, a modifier convention and a static context warning. The private UploadRuntime constructor receives only the application context. The final local run passed assembly and signature verification. Log in `.tools/local-build-sync-final.log`.
+- Authenticated phone uploads and real background scheduling still need device verification. Existing pending changes upload on reconnect. Keep local data until F12 can restore cloud history.
 
 ## UI/UX redesign delivered; awaiting review
 
-- User explicitly paused feature implementation to address excessive text, missing action icons and weak hierarchy, and requested pop-ups/modals where useful. Applied UI/UX Pro Max and Kotlin Patterns. F10 remains pending.
+- User temporarily paused feature implementation to address excessive text, missing action icons and weak hierarchy, and requested pop-ups/modals where useful. Applied UI/UX Pro Max and Kotlin Patterns.
 - Redesigned Home, authentication, settings, placeholders, expense list/details/form and filters. Added typography hierarchy, green light/dark surfaces, outlined action icons and shorter copy. Payment/note/book are optional details; duplicate/delete use an actions menu; filters use a staged modal sheet with Apply/Reset/Close; start-screen selection uses a dialog. Data/auth/storage contracts are unchanged.
 - **54 tests passed**, zero failures/errors/skips: the existing 51 regression checks plus 3 visual/interaction cases. These verify unapplied filter dismissal, Apply, large-text settings selection and landscape action reachability. Existing create/edit/delete/Undo tests pass against the redesigned controls.
 - Native host renders were inspected for expense list (light/dark), filters, detail, form, 375dp Home/settings at 2× text and landscape Home. Images: ignored `app/build/ui-review/`. These are isolated screen renders with synthetic test data, not physical phone screenshots; modal-window captures do not composite the underlying app window.
 - Initial run failed only the three new screenshot captures because Compose's host window redraw timed out. Native Canvas capture fixed that harness issue; no behavior assertions were removed. Final log: `.tools/local-build-ui-redesign-resumed.log`.
 - Lint: **zero errors, 35 warnings** (16 dependency advisories, 18 unused resources, 1 modifier-parameter convention). Main text/hero contrast pairs measured 7.02:1–15.95:1 in light mode and 8.03:1–13.00:1 in dark mode. APK assembly and existing-key signing passed.
-- Phone review remains pending for keyboard, TalkBack, system appearance, update preservation and actual large-text behavior. See `docs/ui-redesign.md`. Keep feature development paused until the user resumes it.
+- Phone review remains pending for keyboard, TalkBack, system appearance, update preservation and actual large-text behavior. See `docs/ui-redesign.md`.
 
 ## F08/F09 implemented together; awaiting phone checks
 
@@ -57,12 +67,11 @@ Updated: December 12, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK: `dist/my-tracker-dev-9.apk`, version `0.1.9-dev`, code 9, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling; the signing identity is unchanged.
-- APK SHA-256: `8bdc7004ea5d7b2600dad8eff4c84ddd49987cbc603d1ca0c10600006e8ea379` (matches the generated checksum file).
+- Latest verified APK is `dist/my-tracker-dev-10.apk`, version `0.1.10-dev`, code 10, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `5ad9c5edd3dd2d01a570360220ec8855a9c23e5be8d9dc356e96611858ba498c`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 9 redesigns the existing interface while retaining authentication, preferences and local expense editing, duplication, deletion/Undo and filtered views. Pending-change logout confirmation can be checked with user-entered test purchases.
-- Calendar records, insights, sharing and cloud expense synchronization remain unavailable.
-- F07 makes no Supabase schema/configuration changes. The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting; local data is preserved.
+- Build 10 uploads expenses. Signing out clears local data after confirmation. Android downloads, conflict resolution, calendar records, insights and sharing remain pending.
+- The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
 
@@ -85,11 +94,11 @@ Updated: December 12, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review the user's build 9 UI feedback and phone checks. **Feature development is temporarily paused at the user's request.** When the user resumes the backlog, the next implementation is F10: server synchronization contract, optionally split into write/pull substeps. Preserve stable retry IDs, atomic whole-purchase writes, revision checks, deletion history and durable pull pagination. The existing offline-auth restoration limitation still applies. No expense synchronization endpoint exists yet; F10–F13 remain pending.
+Review [build 10 on the phone](expense-sync.md#redmi-10c-review). The next feature is F12, Android downloads and catch-up. Apply each page and its per-book cursor atomically. Preserve queued local changes and handle tombstones and replay safely. F13 adds conflict resolution.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **10 or greater**, using the existing signing identity. User accepted build 3; do not reopen F03 acceptance.
+The next distributed Android build number must be **11 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

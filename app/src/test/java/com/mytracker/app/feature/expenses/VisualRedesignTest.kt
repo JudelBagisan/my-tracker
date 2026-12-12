@@ -16,6 +16,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.mytracker.app.core.database.LocalCollection
 import com.mytracker.app.core.designsystem.MyTrackerTheme
+import com.mytracker.app.core.sync.UploadPhase
+import com.mytracker.app.core.sync.UploadState
 import com.mytracker.app.core.expense.*
 import com.mytracker.app.feature.home.HomeScreen
 import com.mytracker.app.feature.shell.SettingsScreen
@@ -110,6 +112,27 @@ class VisualRedesignTest {
         compose.onNodeWithText("Calendar").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Calendar",start) }
         capture("settings-large-text")
+    }
+
+    @Test fun uploadStatusAndManualRetry() {
+        var retries = 0
+        var signOuts = 0
+        var count by mutableIntStateOf(2)
+        compose.setContent {
+            MyTrackerTheme { Surface(Modifier.fillMaxSize()) {
+                SettingsScreen("test@example.com",null,false,false,{ signOuts++ },"Home",count,{},
+                    Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+                    UploadState("owner",UploadPhase.PAUSED), { retries++ })
+            } }
+        }
+        compose.onNodeWithText("Upload paused · Try again").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Retry upload").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1,retries); count = 0 }
+        compose.onNodeWithText("No pending uploads").assertExists()
+        compose.onNodeWithText("Retry upload").assertDoesNotExist()
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.onNodeWithText("Stay signed in").performClick()
+        compose.runOnIdle { assertEquals(0,signOuts) }
     }
 
     @Test @Config(qualifiers = "w873dp-h393dp-land") fun landscapeHome() {

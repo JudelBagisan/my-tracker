@@ -25,11 +25,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.mytracker.app.core.sync.UploadRemote
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.*
 
 class SupabaseAuthRepository(
     private val store: EncryptedAuthStore,
     private val scope: CoroutineScope,
-) : AuthRepository, PersonalCollectionSource {
+) : AuthRepository, PersonalCollectionSource, UploadRemote {
     private val client = if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
             defaultLogLevel = LogLevel.NONE
@@ -53,18 +57,37 @@ class SupabaseAuthRepository(
         "Account setup is missing from this build. Install a configured My Tracker build.",
     )
 
-    override suspend fun restore() {
+    private val initialization = Mutex()
+    private var restored = false
+
+    override suspend fun restore() = initialization.withLock {
+        if (restored) return@withLock
         try {
             auth.awaitInitialization()
             recoveryUser = store.read("recovery_user")
             observeSession()
             auth.loadFromStorage()
+            restored = true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             mutableSession.value = AuthSession(loading = false)
             throw friendlyError(error)
         }
+    }
+
+    fun canUpload(account: String): Boolean {
+        val active = session.value
+        return active.userId == account && !active.loading && !active.needsNewPassword &&
+            !active.refreshFailed && auth.currentUserOrNull()?.id == account
+    }
+
+    override suspend fun apply(account: String, operation: String, payload: JsonObject): JsonObject {
+        check(canUpload(account))
+        val arguments = buildJsonObject { put("p_operation", operation); put("p_change", payload) }
+        val response = checkNotNull(client).postgrest.rpc("apply_expense", arguments).data
+        check(canUpload(account))
+        return Json.parseToJsonElement(response).jsonObject
     }
 
     private fun observeSession() {

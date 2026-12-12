@@ -112,3 +112,15 @@ All 54 automated tests passed, lint reported zero errors, and the existing signi
 | Optional form details, actions menu, delete/discard dialogs and Undo | 9 | Pending phone test |
 | Start-screen chooser and password visibility control | 9 | Pending phone test |
 | Light/dark appearance, keyboard, TalkBack and large text | 9 | Pending phone test |
+
+## F10 and F11 — build 10
+
+Follow the [Redmi 10C upload checks](expense-sync.md). Installing this update schedules existing queued changes for upload. This build cannot download cloud copies.
+
+| Check | Result |
+|---|---|
+| Install over build 9, preserve purchases and upload previously queued changes | Pending phone test |
+| Offline edits, delete and undo upload in order after reconnection | Pending phone test |
+| Retry after interruption creates no duplicate purchase | Pending phone test |
+| Upload status, manual retry and sign-out warning | Pending phone test |
+| Account switch cancels the previous account’s work | Pending phone test |

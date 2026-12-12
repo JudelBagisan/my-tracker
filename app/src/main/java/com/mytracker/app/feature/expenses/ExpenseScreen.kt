@@ -21,12 +21,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytracker.app.R
 import com.mytracker.app.core.designsystem.*
 import com.mytracker.app.core.expense.*
+import com.mytracker.app.core.sync.UploadPhase
+import com.mytracker.app.core.sync.UploadState
 import java.time.Instant
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) {
+fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, pendingCount: Int? = null,
+    upload: UploadState = UploadState(), retryUpload: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
     val draft = state.draft
     val selected = state.saved.firstOrNull { it.expense.id.value == state.selectedId }
@@ -61,7 +64,8 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                         TrackerIcon(R.drawable.ic_back, "Back to expenses")
                     }
                 } else {
-                    IconButton(onClick = controller::refresh, enabled = !state.loading && !state.saving) { TrackerIcon(R.drawable.ic_refresh, "Refresh expenses") }
+                    IconButton(onClick = { controller.refresh(); if ((pendingCount ?: 0) > 0) retryUpload() },
+                        enabled = !state.loading && !state.saving && upload.phase != UploadPhase.UPLOADING) { TrackerIcon(R.drawable.ic_refresh, "Refresh expenses") }
                     IconButton(onClick = { filtersOpen = true }) { TrackerIcon(R.drawable.ic_filter, "Filters and views") }
                 }
             }
@@ -195,7 +199,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                         ActionLabel(R.drawable.ic_expenses, state.books.firstOrNull { it.id == selected.expense.bookId.value }?.name ?: "Expense book")
                         Text(selected.expense.paymentMethod.name.replace('_',' ').lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium)
                         if(selected.expense.note.isNotBlank()) Text(selected.expense.note)
-                        Text(if(selected.pending) "Pending sync" else "Saved on this phone", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(if(selected.pending) "Pending upload" else "Uploaded", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -219,7 +223,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
                         Text("Purchases", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { filtersOpen = true }) { ActionLabel(R.drawable.ic_filter, "Filters") }
                     }
-                    TextButton(onClick = { infoOpen = true }) { ActionLabel(R.drawable.ic_phone, "Saved on this phone") }
+                    TextButton(onClick = { infoOpen = true }) { ActionLabel(R.drawable.ic_phone, upload.label(pendingCount ?: 0)) }
                     if (state.filter != ExpenseFilter()) TextButton(onClick = { controller.filter(ExpenseFilter()) }) { Text("Clear filters") }
                 }
                 if(browsing.isFailure) item { Text("Check your filters.", color = MaterialTheme.colorScheme.error) }
@@ -260,8 +264,14 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier) 
     }
     if(filtersOpen) ExpenseFilterSheet(state, onDismiss = { filtersOpen = false }) { controller.filter(it); filtersOpen = false }
     if(infoOpen) AlertDialog(onDismissRequest = { infoOpen = false }, icon = { TrackerIcon(R.drawable.ic_info) },
-        title = { Text("Saved on this phone") }, text = { Text("Your expenses stay on this device. Cloud sync is not available yet. Keep the app installed to preserve your data.") },
-        confirmButton = { TextButton(onClick = { infoOpen = false }) { Text("Got it") } })
+        title = { Text(upload.label(pendingCount ?: 0)) }, text = { Text(when (upload.phase) {
+            UploadPhase.CONFLICT -> "Another edit was accepted first. Your changes are safe on this phone. Uploads are paused until the conflict can be resolved."
+            UploadPhase.INVALID -> "A queued change was rejected. Your changes are still on this phone."
+            else -> "Changes upload when connected. Downloads to this or another phone aren’t available yet."
+        }) },
+        confirmButton = { TextButton(onClick = { infoOpen = false }) { Text("Close") } },
+        dismissButton = { if ((pendingCount ?: 0) > 0) TextButton(onClick = { retryUpload(); infoOpen = false },
+            enabled = upload.phase != UploadPhase.UPLOADING) { Text("Retry upload") } })
     if (deleteOpen && selected != null) AlertDialog(onDismissRequest = { deleteOpen = false }, icon = { TrackerIcon(R.drawable.ic_delete) },
         title = { Text("Delete this expense?") }, text = { Text("You can undo until another deletion or app close.") },
         confirmButton = { TextButton(onClick = { deleteOpen = false; controller.deleteSelected() }, enabled = !state.saving) { Text("Confirm delete", color = MaterialTheme.colorScheme.error) } },

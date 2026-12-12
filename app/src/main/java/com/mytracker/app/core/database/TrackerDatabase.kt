@@ -51,15 +51,25 @@ internal abstract class TrackerDao {
     abstract suspend fun pending(): List<PendingOperation>
     @Query("SELECT * FROM outbox WHERE operationId = :id")
     abstract suspend fun operation(id: String): PendingOperation?
+    @Query("SELECT * FROM outbox ORDER BY sequence LIMIT 1")
+    abstract suspend fun head(): PendingOperation?
+    @Query("DELETE FROM outbox WHERE operationId = :operation")
+    abstract suspend fun acknowledge(operation: String): Int
+    @Query("UPDATE outbox SET payload = :payload WHERE operationId = :operation")
+    abstract suspend fun rebase(operation: String, payload: String): Int
     @Query("SELECT count(*) FROM outbox")
     abstract suspend fun pendingCount(): Int
     @Query("SELECT count(*) FROM outbox")
     abstract fun observePendingCount(): Flow<Int>
+    @Query("SELECT payload FROM outbox")
+    abstract fun observePayloads(): Flow<List<String>>
     @Upsert abstract suspend fun putCollection(record: LocalCollection)
     @Insert abstract suspend fun enqueue(operation: PendingOperation)
     @Query("DELETE FROM outbox") abstract suspend fun clearOutbox()
     @Query("DELETE FROM collections") abstract suspend fun clearCollections()
-    @Query("DELETE FROM collections WHERE id NOT IN (SELECT recordId FROM outbox)")
+    // Until download support lands, uploaded purchases have no in-app restore path.
+    // Keep them locked to their own account on session loss. Explicit logout still clears all.
+    @Query("DELETE FROM collections WHERE id NOT IN (SELECT recordId FROM outbox) AND id NOT IN (SELECT bookId FROM expenses)")
     abstract suspend fun clearSyncedCollections()
 
     @Transaction

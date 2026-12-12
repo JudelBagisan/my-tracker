@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-Current priority: **UI/UX redesign**, with feature development temporarily paused before F10. The existing expense workflows now use clearer typography, outlined icons, compact purchase cards, optional form details and modal filters. See [design decisions and phone review](docs/ui-redesign.md). Cloud synchronization is not implemented yet; first-time personal-book setup still requires internet.
+**F10 and F11 add expense uploads.** Existing pending purchases and new offline changes upload automatically to the configured Supabase project when connected and signed in. Open Expenses or Settings to check status and retry. Downloads are planned for F12. Signing out clears the phone's copy, which this version cannot download again. See [sync behavior and phone checks](docs/expense-sync.md).
 
 Automated build results are recorded in [progress](docs/progress.md). F06's cloud schema previously passed 38 assertions. Detailed phone acceptance after F03 remains unreported. See [the model contract](docs/expense-models.md) and [persistence contract](docs/expense-persistence.md).
 
@@ -20,7 +20,7 @@ Use the workspace-local command-line tools; Android Studio and an emulator are n
 Local Java and Android SDK tools are installed under ignored `.tools/`. Build using the existing development signing identity:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 9
+.\scripts\build-local.ps1 -BuildNumber 10
 ```
 
 Choose a higher build number for each phone update. The script configures its own environment, runs checks, verifies signing, and writes the APK/checksum to ignored `dist/`. It never prints the signing password. Running Gradle directly without that environment uses a different default debug key.
@@ -29,4 +29,4 @@ Copy `supabase.local.properties.example` to ignored `supabase.local.properties` 
 
 ## Continue work
 
-Read [progress](docs/progress.md), [decisions](docs/decisions.md), and [UI review](docs/ui-redesign.md). Review the redesigned APK before resuming feature implementation. F10, the server synchronization contract, remains the next feature when the user resumes the backlog.
+Read [progress](docs/progress.md), [decisions](docs/decisions.md), and the [sync contract](docs/expense-sync.md). The next feature is F12, Android downloads and catch-up.

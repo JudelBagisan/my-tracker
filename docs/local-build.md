@@ -27,10 +27,10 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 9
+.\scripts\build-local.ps1 -BuildNumber 10
 ```
 
-Build 9 is the current verified APK; use 10 or greater for the next phone update. Coordinate this number with future cloud builds: the current cloud workflow uses its run number as the version code. If moving between build environments, ensure the next distributed version code is higher than the installed one.
+Build 10 is the current verified APK. Use 11 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 
@@ -46,6 +46,8 @@ Configure `supabase.local.properties` as described in [auth setup](auth-setup.md
 Authentication has JVM unit tests, and local storage uses host-side Robolectric tests with real Room SQLite files and DataStore. Build 4 passed all 20 tests. These complement device checks for secure storage, email links, preferences and account switching.
 
 ## Install and verify
+
+Install build 10 over the existing app. When signed in and connected, this build uploads existing queued expenses. Keep the app installed and stay signed in to preserve local history until F12 adds downloads. See the [upload checks](expense-sync.md#redmi-10c-review).
 
 Transfer `dist/my-tracker-dev-<number>.apk` to the Redmi 10C and open it to install. Allow installation from the chosen file-transfer app if Android requests it. Keep the existing development signing key for later updates.
 

@@ -12,6 +12,7 @@ datastore = "1.2.1"
 ksp = "2.2.21-2.0.5"
 
 [libraries]
+androidx-work-runtime = { module = "androidx.work:work-runtime", version = "2.10.5" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }

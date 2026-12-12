@@ -21,12 +21,16 @@ for (const endpoint of [
   '/rest/v1/collections?select=id',
   '/rest/v1/memberships?select=collection_id',
   '/rest/v1/rpc/initialize_personal_collections',
+  '/rest/v1/rpc/apply_expense',
+  '/rest/v1/rpc/pull_expenses',
 ]) {
   const rpc = endpoint.includes('/rpc/');
+  const params = endpoint.endsWith('/apply_expense') ? { p_operation: null, p_change: {} }
+    : endpoint.endsWith('/pull_expenses') ? { p_book: null, p_after: 0, p_limit: 1 } : {};
   const response = await fetch(url + endpoint, {
     method: rpc ? 'POST' : 'GET',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    ...(rpc ? { body: '{}' } : {}),
+    ...(rpc ? { body: JSON.stringify(params) } : {}),
     signal: AbortSignal.timeout(30_000),
   });
   const body = await response.json();
