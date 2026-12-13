@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 17 adds collaborative authorization and online sharing. See [shared collections](docs/shared-collections.md) and [progress](docs/progress.md).
+Build 18 adds offline shared edits and CSV export. See [offline and export checks](docs/offline-export.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F24 and F25.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F26 and F27.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -528,7 +528,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F26 — Shared offline behavior and revocation
 
-- Status: pending
+- Status: awaiting_device_check
+- [Offline sharing](docs/offline-export.md) includes local saves, membership refresh, conflict review, cache cleanup and private recovery.
 - Depends on: F25, F13, F22.
 - Scope: membership refresh in sync, offline shared edits, revoked-access cleanup, rejected-write recovery, and related reminder cleanup.
 - Acceptance: two users editing offline enter conflict resolution where necessary; revoked editors cannot upload; shared caches are cleared when revocation is detected; private drafts are not silently lost.
@@ -536,7 +537,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F27 — CSV export and sharing reports
 
-- Status: pending
+- Status: awaiting_device_check
+- [CSV previews and sharing](docs/offline-export.md#preview-and-share) include filtered personal reports and selected shared collections.
 - Depends on: F16, F26.
 - Scope: filtered expense CSV and activity CSV, date/currency labels, export preview, safe spreadsheet cells, and Android share-sheet integration.
 - Acceptance: exported totals match the chosen filters; correct records are included; CSV escaping and formula-like user input are handled safely; canceled sharing has no side effect.

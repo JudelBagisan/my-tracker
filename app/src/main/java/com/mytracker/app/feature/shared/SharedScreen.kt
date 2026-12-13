@@ -1,5 +1,8 @@
 package com.mytracker.app.feature.shared
 
+import com.mytracker.app.feature.export.*
+import com.mytracker.app.feature.home.isOffline
+import com.mytracker.app.core.sync.UploadPhase
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ClipDescription
@@ -36,7 +39,9 @@ private val shortDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLIS
 private enum class DialogKind { CREATE, JOIN, INVITE }
 
 @Composable
-internal fun SharedScreen(account: String, controller: SharedController, modifier: Modifier = Modifier) {
+internal fun SharedScreen(account: String, controller: SharedController, modifier: Modifier = Modifier,
+    phase: UploadPhase = UploadPhase.IDLE) {
+    val offline = isOffline()
     val s by controller.state.collectAsStateWithLifecycle()
     LaunchedEffect(account, s.account) { if (account == s.account) controller.refresh() }
     if (account != s.account) return
@@ -68,7 +73,7 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             if (c == null) {
-                SectionTitle("Collections", "Shared online") {
+                SectionTitle("Collections", if (offline) "Offline" else "Shared") {
                     IconButton(controller::refresh, enabled = active) { TrackerIcon(R.drawable.ic_refresh, "Refresh") }
                 }
             } else {
@@ -79,10 +84,33 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                         Text((if (c.book) "Expense book" else "Calendar") + " · " + c.role.label,
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
+                    if (draft == null && !s.managing && s.downloaded) key(c.id, s.records, s.pending) {
+                        ExportButton(active && s.records.isNotEmpty() && s.conflicts.isEmpty()) {
+                            val pending = s.pending.mapTo(hashSetOf()) { it.id }
+                            if (c.book) expenseCsv(s.records.map {
+                                SavedExpense(requireNotNull(it.expense), it.id in pending, it.creator, it.revision)
+                            }, ExpenseFilter(bookId = c.id), c.name, c.id)
+                            else activityCsv(s.records.mapNotNull { it.event }, null, AgendaFilter(), pending, c.name, c.id)
+                        }
+                    }
                     if (draft == null) IconButton(controller::refresh, enabled = active) {
                         TrackerIcon(R.drawable.ic_refresh, "Refresh")
                     }
                 }
+            }
+            if (draft == null && !s.managing) {
+                val pending = if (c == null) s.pendingCount else s.pending.size
+                val message = when {
+                    offline && c != null -> "Offline"
+                    phase == UploadPhase.AUTH -> "Sign in again to sync"
+                    phase in setOf(UploadPhase.PAUSED, UploadPhase.RETRYING) -> "Sync paused · Refresh to retry"
+                    !s.downloaded -> "Waiting for first sync"
+                    phase == UploadPhase.UPLOADING -> "Syncing…"
+                    else -> ""
+                }
+                val summary = listOf(message, if (pending > 0) "$pending pending" else "")
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.labelLarge)
             }
             if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             s.error?.let { Text(it, Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -100,7 +128,12 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                         }
                     }
                 }
-                if (s.collections.isEmpty() && s.ready && s.error == null) item {
+                items(s.recovered, key = { it.operation }) { note ->
+                    RecoveryCard(note) {
+                        confirm = "Delete this private draft?" to { controller.dismiss(note) }
+                    }
+                }
+                if (s.collections.isEmpty() && s.ready && s.error == null && !offline && phase == UploadPhase.FINISHED) item {
                     TrackerCard(highlighted = true) {
                         IconTile(R.drawable.ic_shared)
                         Text("Plan together", style = MaterialTheme.typography.titleLarge)
@@ -164,11 +197,19 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                 }
             }
             else -> {
+                items(s.conflicts, key = { it.edit.operation }) { pair ->
+                    ReviewChange(pair, active) { keepPhone ->
+                        confirm = (if (keepPhone && pair.server == null) "Save changes privately?" else
+                            if (keepPhone) "Replace the shared version?" else "Discard your local changes?") to {
+                            controller.review(pair, keepPhone)
+                        }
+                    }
+                }
                 item {
                     TrackerCard(highlighted = true) {
                         Text(if (c.book) "Total spent · All time" else "Activities",
                             style = MaterialTheme.typography.labelLarge)
-                        Text(if (c.book) "₱" + s.records.fold(PhpMoney.ZERO) { total, r -> total + requireNotNull(r.expense).total }.decimalText()
+                        Text(if (!s.downloaded) "—" else if (c.book) "₱" + s.records.fold(PhpMoney.ZERO) { total, r -> total + requireNotNull(r.expense).total }.decimalText()
                             else s.records.size.toString(), style = MaterialTheme.typography.headlineLarge)
                         if (!c.role.canEdit) ActionLabel(R.drawable.ic_lock, "Read only")
                         else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +222,7 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                         }
                     }
                 }
-                if (s.records.isEmpty()) item { Text(if (c.book) "No expenses yet" else "No activities yet") }
+                if (s.records.isEmpty() && s.downloaded) item { Text(if (c.book) "No expenses yet" else "No activities yet") }
                 items(s.records, key = { it.id }) { record ->
                     RecordCard(record, s, edit = { controller.edit(record) }, remove = {
                         confirm = "Delete " + record.title.take(60) + " for everyone?" to { controller.delete(record) }
@@ -235,7 +276,9 @@ private fun RecordCard(record: Record, state: SharedState, edit: () -> Unit, rem
             }
             Text("Created by " + state.person(record.creator) + "\nLast edit by " + state.person(record.editor),
                 style = MaterialTheme.typography.bodySmall)
-            if (state.selected?.role?.canEdit == true) Row {
+            val pending = state.pending.find { it.id == record.id }
+            if (pending != null) Text(if (pending.conflict) "Needs review" else "Pending upload")
+            if (state.selected?.role?.canEdit == true && pending?.attempted != true && pending?.conflict != true) Row {
                 TextButton(edit, enabled = !state.busy) { ActionLabel(R.drawable.ic_edit, "Edit") }
                 TextButton(remove, enabled = !state.busy) { ActionLabel(R.drawable.ic_delete, "Delete") }
             }
@@ -358,5 +401,52 @@ private fun PurchaseFields(draft: ExpenseDraft, enabled: Boolean, change: (Expen
                 choosing = false
             }, enabled = picker.selectedDateMillis != null) { Text("Use date") }
         }, dismissButton = { TextButton({ choosing = false }) { Text("Cancel") } }) { DatePicker(picker) }
+    }
+}
+private fun Record?.description(): String = when {
+    this == null -> "Deleted"
+    expense != null -> listOf(date.toString(), expense.items.joinToString("\n") {
+        it.name + " · " + it.quantity + " × ₱" + it.unitPrice.decimalText() + " " + it.category?.name.orEmpty()
+    }, expense.paymentMethod.name, expense.note).filter(String::isNotBlank).joinToString("\n")
+    else -> requireNotNull(event).let { e ->
+        listOfNotNull(e.title, date.toString() + " · " + e.hours(), e.zone, e.status.label, e.location, e.notes)
+            .filter(String::isNotBlank).joinToString("\n")
+    }
+}
+
+@Composable
+private fun ReviewChange(pair: Divergence, active: Boolean, decide: (Boolean) -> Unit) {
+    var open by remember(pair) { mutableStateOf(false) }
+    OutlinedButton({ open = true }, enabled = active, modifier = Modifier.fillMaxWidth()) {
+        ActionLabel(R.drawable.ic_info, "Review · " + (pair.phone ?: pair.server)?.title.orEmpty().take(35))
+    }
+    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text("Choose a version") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("This phone", style = MaterialTheme.typography.titleMedium)
+                Text(pair.phone.description())
+                HorizontalDivider()
+                Text("Shared", style = MaterialTheme.typography.titleMedium)
+                Text(pair.server.description())
+                Text(if (pair.server == null) "Recover saves your edits privately."
+                    else "Your choice replaces the other version.", style = MaterialTheme.typography.bodySmall)
+            }
+        }, confirmButton = {
+            TextButton({ open = false; decide(true) }, enabled = active) {
+                Text(if (pair.server == null) "Recover" else "Use phone")
+            }
+        }, dismissButton = { TextButton({ open = false; decide(false) }, enabled = active) { Text("Use shared") } })
+}
+
+@Composable
+private fun RecoveryCard(note: com.mytracker.app.core.database.RecoveredEdit, discard: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    TrackerCard {
+        TextButton({ expanded = !expanded }) { ActionLabel(R.drawable.ic_lock, "Private draft · " + note.reason) }
+        if (expanded) {
+            Text("Select text to copy your changes. This draft won’t upload.", style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(note.changes) }
+            TextButton(discard) { Text("Delete draft", color = MaterialTheme.colorScheme.error) }
+        }
     }
 }

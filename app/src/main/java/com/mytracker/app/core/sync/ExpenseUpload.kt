@@ -23,7 +23,7 @@ enum class UploadPhase {
 }
 
 data class UploadState(val account: String? = null, val phase: UploadPhase = UploadPhase.IDLE,
-    val activityPhase: UploadPhase = phase) {
+    val activityPhase: UploadPhase = phase, val sharedPhase: UploadPhase = phase) {
     fun label(pending: Int): String = when {
         phase == UploadPhase.AUTH -> "Sign in again to sync"
         phase == UploadPhase.CONFLICT -> "Review changes in Expenses"

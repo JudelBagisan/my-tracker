@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 AuthViewModel(localFactory = { uploads.storage }, processOwned = true,
+                    syncShared = { uploads.enqueue(it) },
                     onAccountReady = { uploads.enqueue(it, ExistingWorkPolicy.KEEP) },
                     calendarSourceFactory = { account, local, auth ->
                         LocalCalendarSource(account, auth as PersonalCollectionSource, { uploads.enqueue(account) }) {

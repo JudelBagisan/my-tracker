@@ -2,7 +2,14 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F24 collaborative authorization deployed and F25 Shared tab implemented.** The [two-account phone checks](shared-collections.md#two-account-phone-checks) remain pending.
+**F26 offline collaboration and F27 CSV export implemented.** The [two-account and CSV phone checks](offline-export.md#redmi-10c-and-two-account-checks) remain pending.
+
+## F26 and F27 · Build 18
+
+- Used Kotlin Patterns, Kotlin Coroutines/Flow, Supabase and UI/UX Pro Max. Room v8 stores shared records, pending operations and recovery drafts per account. The connected worker refreshes membership before sending writes and retries interrupted requests by operation ID. Conflict choices check the displayed revision. On removal, the device clears shared records and preserves private changes for recovery. A disconnected phone learns about revocation on its next sync.
+- Personal expense exports include all pages of filtered line items. Calendar exports honor active filters, Manila calendar boundaries and overnight overlaps. Shared exports cover the selected collection. The preview and the temporary read-only Android share use the same report snapshot. Shared calendar activities remain separate from personal alarms.
+- Hosted rollback checks passed for role permissions, reports, history, attribution and revocation. No server migration was required. No real reports or invitations were sent.
+- **124 Android tests passed**, zero failures, errors or skips. Lint found zero errors and 36 warnings. Verified upgrades from Room v1–7, interrupted responses, offline conflicts, access loss with an open draft, CSV safety, canceled preview and provider reads. Reviewed calendar, expense and both shared-role renders. The initial build stopped after tests. The completed build and signature checks are logged in `.tools/offline18-finish.log`. No physical device was connected.
 
 ## F24 and F25 · Build 17
 
@@ -125,10 +132,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-17.apk`, version `0.1.17-dev`, code 17, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `0131676a6f86bc868ebc46bc359716983be4d3e208c39fc9808540392f5e3c41`.
+- Latest verified APK is `dist/my-tracker-dev-18.apk`, version `0.1.18-dev`, code 18, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `ac059e123c66e65fcc99d2207c5059d6707e1b377f40c648ec39117984d7e011`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 17 adds separate online shared collections. Synced records can be restored on sign-in. Reminders are cleared on logout.
+- Build 18 supports offline collaboration and CSV export. Synced records can be restored on sign-in. Reminders are cleared on logout.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -152,11 +159,11 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 17 using two accounts](shared-collections.md#two-account-phone-checks). Next are F26 offline shared edits and revocation handling, followed by F27 CSV export.
+Review [build 18 on two accounts](offline-export.md#redmi-10c-and-two-account-checks). F28 covers settings and the account lifecycle. Resolve ownership of shared collections on account deletion before implementing it. F29 covers release verification.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **18 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **19 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

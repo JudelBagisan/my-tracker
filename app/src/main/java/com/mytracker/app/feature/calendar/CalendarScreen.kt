@@ -1,5 +1,6 @@
 package com.mytracker.app.feature.calendar
 
+import com.mytracker.app.feature.export.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -84,6 +85,11 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                     if (draft == null && selected == null) {
                         IconButton(onClick = retry, enabled = phase != UploadPhase.UPLOADING) {
                             TrackerIcon(R.drawable.ic_refresh, "Sync activities")
+                        }
+                        key(state.events, state.day, state.view, state.filter, state.pending) {
+                            ExportButton(state.calendar != null && !state.busy) {
+                                activityCsv(state.events, state.exportRange(), state.filter, state.pending)
+                            }
                         }
                         AgendaFilters(state.filter, controller::filter)
                     }

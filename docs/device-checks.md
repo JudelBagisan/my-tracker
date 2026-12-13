@@ -172,3 +172,7 @@ Pending on the Redmi 10C. Use the [recovery checklist](reminder-recovery-members
 ## F24 and F25 — build 17
 
 Server role checks passed. Run the [two-account checklist](shared-collections.md#two-account-phone-checks) on Android. No phone results are recorded yet.
+
+## F26 and F27 — build 18
+
+Pending on physical devices. Use the [two-account and CSV checklist](offline-export.md#redmi-10c-and-two-account-checks). Record sync timing, recovery results, spreadsheet behavior, actual file opening and cancellation.

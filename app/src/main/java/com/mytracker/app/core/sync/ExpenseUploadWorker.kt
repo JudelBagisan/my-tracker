@@ -7,6 +7,9 @@ import com.mytracker.app.core.database.AccountStorage
 import com.mytracker.app.feature.auth.EncryptedAuthStore
 import com.mytracker.app.feature.auth.SupabaseAuthRepository
 import java.util.concurrent.TimeUnit
+import com.mytracker.app.feature.shared.SharedRepository
+import com.mytracker.app.feature.shared.syncShared
+import com.mytracker.app.feature.export.CsvShare
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +34,7 @@ internal class UploadRuntime private constructor(context: Context) {
     val state = status.asStateFlow()
     private val sending = Mutex()
     val storage = AccountStorage(context, scope, listOf(AccountCleanupHook { account ->
+        CsvShare.clear()
         manager.cancelUniqueWork(name(account))
         if (status.value.account == account) status.value = UploadState()
     }))
@@ -51,6 +55,7 @@ internal class UploadRuntime private constructor(context: Context) {
 
     suspend fun upload(account: String, attempt: Int): UploadPhase = sending.withLock {
         fun authorized() = auth.canUpload(account)
+        var sharedPhase: UploadPhase? = null
         var calendarPhase: UploadPhase? = null
         val outcome = try {
             auth.restore()
@@ -62,6 +67,7 @@ internal class UploadRuntime private constructor(context: Context) {
                 if (!authorized() || storage.state.value.accountId != account) UploadPhase.AUTH else {
                     status.value = UploadState(account, UploadPhase.UPLOADING)
                     val local = storage.repository(account)
+                    sharedPhase = syncShared(account, local, SharedRepository(account, auth::sharedRpc), attempt)
                     val cached = local.collections().map { it.kind }
                     if ("expense_book" !in cached || "calendar" !in cached) {
                         val collections = auth.initializeCollections(account)
@@ -80,9 +86,9 @@ internal class UploadRuntime private constructor(context: Context) {
             if (attempt + 1 < MAX_ATTEMPTS) UploadPhase.RETRYING else UploadPhase.PAUSED
         }
         val events = calendarPhase ?: outcome
-        val result = workerResult(outcome, events)
+        val result = workerResult(workerResult(outcome, events), sharedPhase ?: outcome)
         if (auth.session.value.userId == account) {
-            status.value = UploadState(account, outcome, events)
+            status.value = UploadState(account, outcome, events, sharedPhase ?: outcome)
             if (result == UploadPhase.MORE) enqueue(account)
         }
         result

@@ -187,3 +187,9 @@
 - Only explicitly created shared collections can issue invitations. Personal identities and totals stay separate. The default invitation role is Viewer.
 - Reuse the versioned write and history RPCs. Use server-authored creator and editor IDs and preserve them after membership changes. A membership check after acquiring the collection lock prevents a pending write from bypassing removal.
 - The Shared tab loads one collection online into account-scoped memory. Offline work and cache cleanup are F26. See [shared collections](shared-collections.md).
+
+## F26 and F27 · December 13, 2026
+
+- Cache shared collections in separate tables in each account's Room database. Refresh roles before uploading, keep immutable operation IDs after the first attempt and offer explicit revision-checked conflict choices.
+- Remove revoked collections and preserve only private changes for recovery. A disconnected phone cannot learn of revocation immediately. Shared records never schedule personal alarms.
+- Export filtered snapshots through an in-memory read-only provider. Use a preview and the Android chooser. See [offline and export behavior](offline-export.md).

@@ -14,6 +14,9 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.MyTracker">
+        <provider android:name=".feature.export.CsvProvider"
+            android:authorities="${applicationId}.reports" android:exported="false"
+            android:grantUriPermissions="true" />
         <receiver android:name=".core.notifications.ReminderReceiver" android:exported="false" />
         <receiver android:name=".core.notifications.ReminderRecoveryReceiver" android:exported="false">
             <intent-filter>

@@ -1,5 +1,6 @@
 package com.mytracker.app.feature.expenses
 
+import com.mytracker.app.feature.export.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -68,6 +69,9 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
                 } else {
                     IconButton(onClick = { controller.refresh(); retryUpload() },
                         enabled = !state.loading && !state.saving && upload.phase != UploadPhase.UPLOADING) { TrackerIcon(R.drawable.ic_refresh, "Refresh expenses") }
+                    key(state.saved, state.filter) {
+                        ExportButton(page != null && page.count > 0 && !state.loading) { expenseCsv(state.saved, state.filter) }
+                    }
                     IconButton(onClick = { filtersOpen = true }) { TrackerIcon(R.drawable.ic_filter, "Filters and views") }
                 }
             }

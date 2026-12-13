@@ -183,6 +183,14 @@ class AccountStorage(
             block(session)
         }
 
+        internal suspend fun <T> shared(block: suspend SharedDao.() -> T): T = access { session ->
+            session.database.withTransaction { block(session.database.shared()) }
+        }
+
+        internal fun sharedChanges() = flow {
+            emitAll(access { it.database.shared().changes() })
+        }.flowOn(Dispatchers.IO)
+
         suspend fun collections(): List<LocalCollection> = access { it.database.records().collections() }
         suspend fun pendingOperations(): List<PendingOperation> = access { it.database.records().pending() }
         override suspend fun head() = access { it.database.records().nextUpload() }
@@ -418,7 +426,8 @@ class AccountStorage(
                 val session = active
                 check(session?.accountId == accountId) { "Account storage is unavailable; retry before signing out" }
                 val dao = checkNotNull(session).database.records()
-                val count = dao.pendingCount() + session.database.activities().pendingCount()
+                val count = dao.pendingCount() + session.database.activities().pendingCount() +
+                    session.database.shared().unsynced()
                 if (count > 0 && !discardPending) return@withLock count
                 cleanupHooks.forEach { it.cancelAccountWork(accountId) }
                 cancelReminders(session)

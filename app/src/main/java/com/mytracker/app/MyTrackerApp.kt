@@ -173,7 +173,7 @@ fun MyTrackerApp(
                     destination == AppDestination.Insights -> InsightsScreen(accountId, expenses, upload, pendingCount,
                         retryUpload, Modifier.widthIn(max = 720.dp).fillMaxSize())
                     else -> if (shared != null) SharedScreen(accountId, shared,
-                        Modifier.widthIn(max = 720.dp).fillMaxSize()) else Text("Sign in to share")
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(), upload.sharedPhase) else Text("Sign in to share")
                 }
             }
         }

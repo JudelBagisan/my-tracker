@@ -14,8 +14,8 @@ Install build 17 over the existing app. Open **Shared** while online. Personal e
 
 - Open a collection to see its role and all-time expense total or activity count. Tap an entry for details and creator and last editor. A short account identifier distinguishes people when a display name is unavailable.
 - Owners and editors can tap **Add** or expand an entry to edit or delete it. Edits replace the full purchase or activity. Confirming a deletion affects everyone. The viewer screen shows **Read only**.
-- Tap **Refresh** to see other people's changes. If an edit conflicts, copy any text you want to keep, close the draft, refresh and edit the latest record. The server checks the current revision on every write. If a request was interrupted, refresh before repeating it.
-- Shared work currently requires a connection. A previously displayed view can remain on screen until the next access check. Drafts stay in memory and can be lost on process death or account changes. Shared calendar entries do not set device alerts. Offline shared work and revocation cleanup are F26.
+- Tap **Refresh** to request a sync. Build 18 adds a Review action when edits conflict.
+- Build 18 adds [offline editing and conflict review](offline-export.md). Membership management stays online.
 - Invitations grant access to the collection's history as well as its current records. Use a new collection when a different group should have access. Personal books and calendars cannot be invited into.
 
 ## Two-account phone checks
@@ -31,5 +31,5 @@ Use test data and two separately authenticated accounts. If using one phone, syn
 ## Implementation and tests
 
 - The app calls `create_shared_collection(p_id, p_kind, p_name)` and `shared_collections()` with the current user's session. [Invitation RPCs](reminder-recovery-membership.md#invitation-api-for-developers) apply only to shared collections.
-- Record writes check collection type, current membership and expected revision under the collection lock. Snapshots include server-derived author IDs. The client pages through one history at a time and replaces older revisions before computing totals. It keeps this data out of the personal Room database and personal upload queue.
+- Record writes check collection type, current membership and expected revision under the collection lock. Snapshots include server-derived author IDs. The client pages through one history at a time and replaces older revisions before computing totals. Build 18 stores shared records in dedicated Room tables outside personal reports and the personal upload queue.
 - [Role and isolation tests](../supabase/tests/collaborative_access.sql) and [invitation tests](../supabase/tests/membership_invitations.sql) create temporary authenticated fixtures and roll back. Run [concurrency tests](../supabase/tests/expense_concurrency.cjs) only on a disposable local database. `node scripts/check-database-api.mjs` checks anonymous denial.

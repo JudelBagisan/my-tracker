@@ -91,8 +91,13 @@ internal abstract class TrackerDao {
         enqueue(operation)
     }
 
+    @Query("DELETE FROM shared_spaces") abstract suspend fun clearShared()
+    @Query("DELETE FROM recovered_edits") abstract suspend fun clearRecovered()
+
     @Transaction
     open suspend fun clearAccount() {
+        clearShared()
+        clearRecovered()
         clearOutbox()
         clearCollections()
     }
@@ -110,10 +115,13 @@ internal data class ConflictRow(@PrimaryKey val expenseId: String, val revision:
 
 @Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class,
     ItemRow::class, CursorRow::class, ConflictRow::class, ActivityRow::class, ActivityOperation::class,
-    ActivityCursor::class, ActivityConflictRow::class, ReminderRow::class], version = 7, exportSchema = true,
+    ActivityCursor::class, ActivityConflictRow::class, ReminderRow::class, SharedSpace::class,
+    SharedCopy::class, SharedEdit::class, RecoveredEdit::class], version = 8, exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)])
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8)])
 internal abstract class TrackerDatabase : RoomDatabase() {
+    abstract fun shared(): SharedDao
     abstract fun reminders(): ReminderDao
     abstract fun activities(): ActivityDao
     abstract fun records(): TrackerDao

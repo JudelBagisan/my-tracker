@@ -35,6 +35,8 @@ internal data class SharedState(
     val members: List<Member> = emptyList(), val invitations: List<Invitation> = emptyList(),
     val busy: Boolean = false, val error: String? = null, val token: String? = null,
     val draft: Draft? = null, val managing: Boolean = false, val ready: Boolean = false,
+    val pending: List<SharedEdit> = emptyList(), val conflicts: List<Divergence> = emptyList(),
+    val recovered: List<RecoveredEdit> = emptyList(), val pendingCount: Int = 0, val downloaded: Boolean = true,
 ) {
     fun person(id: String): String = if (id == account) "You" else
         members.find { it.id == id }?.name?.takeIf { it.isNotBlank() } ?: "Member " + id.take(8)
@@ -43,11 +45,12 @@ private fun JsonObject.text(key: String) = requireNotNull(getValue(key).jsonPrim
 private fun JsonObject.role() = Role.valueOf(text("role").uppercase())
 private fun id() = UUID.randomUUID().toString()
 private fun args(vararg pairs: Pair<String, String>) = buildJsonObject { pairs.forEach { put(it.first, it.second) } }
-private class Feedback(val label: String) : Exception()
+internal class Feedback(val label: String) : Exception()
 internal typealias SharedRpc = suspend (String, String, JsonObject) -> JsonElement
 
-/** Only the selected shared collection is read. Its history never enters personal Room or the outbox. */
-internal class SharedRepository(private val account: String, private val rpc: SharedRpc) {
+/** Membership commands require a live session. Local shared records stay out of personal totals. */
+internal class SharedRepository(private val account: String, private val rpc: SharedRpc,
+    val cache: AccountStorage.AccountRepository? = null, val enqueue: () -> Unit = {}) {
     suspend fun request(name: String, body: JsonObject = args()) = rpc(account, name, body)
 
     suspend fun catalog() = request("shared_collections").jsonArray.map { element ->
@@ -56,15 +59,18 @@ internal class SharedRepository(private val account: String, private val rpc: Sh
         CollectionRef(c.text("id"), c.text("name"), c.text("kind") == "expense_book", c.role())
     }
 
+    suspend fun page(c: CollectionRef, cursor: Long) =
+        request(if (c.book) "pull_expenses" else "pull_activities", buildJsonObject {
+            put(if (c.book) "p_book" else "p_calendar", c.id)
+            put("p_after", cursor)
+            put("p_limit", 100)
+        }).jsonArray
+
     suspend fun records(c: CollectionRef): List<Record> {
         val result = mutableMapOf<String, Record>()
         var cursor = 0L
         do {
-            val page = request(if (c.book) "pull_expenses" else "pull_activities", buildJsonObject {
-                put(if (c.book) "p_book" else "p_calendar", c.id)
-                put("p_after", cursor)
-                put("p_limit", 100)
-            }).jsonArray
+            val page = page(c, cursor)
             for (item in page) {
                 val row = item.jsonObject
                 cursor++
@@ -83,6 +89,11 @@ internal class SharedRepository(private val account: String, private val rpc: Sh
     }
 
     suspend fun load(selectedId: String?, managing: Boolean): SharedState {
+        if (cache != null && !managing) {
+            val result = cache.shared { snapshot(account, selectedId) }
+            enqueue()
+            return result
+        }
         val all = catalog()
         val c = all.find { it.id == selectedId }
         val base = SharedState(account, all, c, ready = true)
@@ -100,14 +111,33 @@ internal class SharedRepository(private val account: String, private val rpc: Sh
         return base.copy(members = members, invitations = invitations, managing = true)
     }
 
-    suspend fun mutate(c: CollectionRef, op: String, payload: JsonObject) {
+    suspend fun joined(key: String): SharedState {
+        if (cache != null) {
+            val c = catalog().first { it.id == key }
+            cache.shared { if (space(key) == null) put(SharedSpace(c.id, c.name, c.book, c.role.name)) }
+        }
+        return load(key, false)
+    }
+
+    suspend fun submit(c: CollectionRef, op: String, payload: JsonObject): String {
         check(c.role.canEdit && payload.text(if (c.book) "book_id" else "calendar_id") == c.id)
         val result = request(if (c.book) "apply_expense" else "apply_activity", buildJsonObject {
             put("p_operation", op)
             put("p_change", payload)
         }).jsonObject
-        when (result.text("status")) {
-            "applied" -> check(result.text("operation_id") == op && result.text("id") == payload.text("id"))
+        if (result.text("status") == "applied") {
+            check(result.text("operation_id") == op && result.text("id") == payload.text("id"))
+        }
+        return result.text("status")
+    }
+
+    suspend fun mutate(c: CollectionRef, op: String, payload: JsonObject, changes: String) {
+        if (cache != null) {
+            cache.shared { stage(c, op, payload, changes) }
+            return
+        }
+        when (submit(c, op, payload)) {
+            "applied" -> Unit
             "conflict" -> throw Feedback("Someone changed this record. Close the draft and refresh before editing again.")
             else -> throw Feedback("Check the details and try again.")
         }
@@ -150,15 +180,87 @@ private fun EventDraft.payload(): JsonObject {
     }
 }
 
+private fun Draft.body() = when (this) {
+    is Draft.Purchase -> value.payload()
+    is Draft.Activity -> value.payload()
+}
+
+private fun Draft.recovery(original: JsonObject?): String {
+    val body = try { body() } catch (_: IllegalArgumentException) {
+        when (this) {
+            is Draft.Activity -> buildJsonObject {
+                put("title", value.title); put("location", value.location); put("notes", value.notes)
+                put("activity_date", value.date.toString()); put("starts_at", value.time.toString())
+                put("ends_at", value.endTime.toString()); put("timezone", value.zone); put("status", value.status.name)
+            }
+            is Draft.Purchase -> buildJsonObject {
+                put("date", value.date.toString()); put("note", value.note); put("payment_method", value.payment.name)
+                put("items", buildJsonArray { value.items.forEach { line -> add(buildJsonObject {
+                    put("id", line.id); put("name", line.name); put("quantity", line.quantity)
+                    put("price", line.price); put("category_name", line.category?.name)
+                }) } })
+            }
+        }
+    }
+    return personalChanges(body, original)
+}
+
 /** Bound by AuthViewModel. Cancel outstanding requests and clear drafts and codes on account changes. */
 class SharedController internal constructor(private val scope: CoroutineScope, private val rpc: SharedRpc) {
     private val current = MutableStateFlow(SharedState())
     internal val state = current.asStateFlow()
     private var task: Job? = null
 
-    internal fun bind(account: String?) {
+    private var observer: Job? = null
+    private var local: AccountStorage.AccountRepository? = null
+    private var schedule: () -> Unit = {}
+    private var baseline: JsonObject? = null
+
+    internal fun bind(account: String?, storage: AccountStorage.AccountRepository? = null, enqueue: () -> Unit = {}) {
         task?.cancel()
+        observer?.cancel()
+        baseline = null
+        local = storage
+        schedule = enqueue
         current.value = SharedState(account)
+        if (account == null || storage == null) return
+        observer = scope.launch {
+            state.map { it.ready && !it.busy }.distinctUntilChanged().collectLatest { listen ->
+                if (!listen) return@collectLatest
+                storage.sharedChanges().onEach {
+                        val before = current.value
+                        val cached = storage.shared { snapshot(account, before.selected?.id) }
+                        if (current.value.busy || current.value.selected?.id != before.selected?.id) return@onEach
+                        val now = current.value
+                        val lost = now.selected != null && cached.selected == null
+                        val downgrade = now.selected?.role?.canEdit == true && cached.selected?.role?.canEdit == false
+                        if (lost || downgrade) {
+                            val draft = now.draft
+                            if (draft != null) {
+                                val note = draft.recovery(baseline)
+                                storage.shared { recover(RecoveredEdit(id(), "Access changed", note)) }
+                            }
+                            baseline = null
+                            current.value = cached.copy(error = "Access changed. Check private drafts in Shared.")
+                        } else if (!now.managing) {
+                            current.value = cached.copy(draft = now.draft, error = now.error)
+                        }
+                    }.catch {
+                        if (currentCoroutineContext().isActive) current.value = SharedState(account,
+                            error = "Couldn’t read shared data. Refresh to retry.")
+                    }.collect()
+            }
+        }
+    }
+
+    internal fun review(pair: Divergence, keepPhone: Boolean) = run { s ->
+        requireNotNull(cache).shared { resolve(pair, keepPhone) }
+        load(s.selected?.id, false)
+    }
+
+    internal fun dismiss(note: RecoveredEdit) = run { s ->
+        requireNotNull(cache).shared { dismiss(note.operation) }
+        load(s.selected?.id, false)
     }
 
     private fun run(block: suspend SharedRepository.(SharedState) -> SharedState) {
@@ -166,10 +268,12 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
         val account = before.account ?: return
         if (before.busy) return
         current.value = before.copy(busy = true, error = null)
+        val repository = SharedRepository(account, rpc, local, schedule)
         task = scope.launch {
             try {
-                val next = withContext(Dispatchers.IO) { block(SharedRepository(account, rpc), before) }
+                val next = withContext(Dispatchers.IO) { block(repository, before) }
                 ensureActive()
+                if (next.draft == null) baseline = null
                 current.value = next
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -196,11 +300,11 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
     internal fun create(name: String, book: Boolean, key: String) = run {
         val result = request("create_shared_collection", args("p_id" to key, "p_name" to name.trim(),
             "p_kind" to if (book) "expense_book" else "calendar"))
-        load(result.jsonPrimitive.content, false)
+        joined(result.jsonPrimitive.content)
     }
     internal fun join(code: String) = run {
         val result = request("accept_invitation", args("p_token" to code.trim())).jsonObject
-        load(result.text("collection_id"), false)
+        joined(result.text("collection_id"))
     }
     internal fun invite(role: Role) = run { s ->
         val c = requireNotNull(s.selected)
@@ -236,13 +340,15 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
         if (s.busy || !c.role.canEdit || (record != null && record !in s.records)) return
         val draft = if (c.book) Draft.Purchase(record?.expense?.let { e ->
             ExpenseDraft(id = e.id.value, bookId = c.id, date = e.date, note = e.note, payment = e.paymentMethod,
-                editing = true, version = record.revision, items = e.items.map {
+                editing = true, version = record.revision.takeIf { it > 0 }, items = e.items.map {
                     ItemInput(it.id.value, it.name, it.unitPrice.decimalText(), it.quantity.toString(), it.category)
                 })
         } ?: ExpenseDraft(bookId = c.id)) else Draft.Activity(EventDraft(c.id, record?.event))
+        baseline = if (record == null) null else draft.body()
         update(draft)
     }
     internal fun update(draft: Draft?) {
+        if (draft == null) baseline = null
         if (!state.value.busy) current.update { it.copy(draft = draft, error = null) }
     }
 
@@ -256,20 +362,23 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
         } catch (e: IllegalArgumentException) {
             throw Feedback(e.message ?: "Check the fields.")
         }
-        mutate(c, operation, payload)
+        val changes = s.pending.find { it.id == payload.text("id") }?.personalChanges
+        val delta = personalChanges(payload, baseline)
+        mutate(c, operation, payload, if (changes == null) delta else changes + "\n" + delta)
         load(c.id, false)
     }
 
     internal fun delete(record: Record) = run { s ->
         val c = requireNotNull(s.selected)
         check(record in s.records)
-        mutate(c, id(), buildJsonObject {
+        val payload = buildJsonObject {
             put("version", 1)
             put("action", if (c.book) "delete_expense" else "delete_activity")
             put(if (c.book) "book_id" else "calendar_id", c.id)
             put("id", record.id)
-            put("expected_revision", record.revision)
-        })
+            put("expected_revision", record.revision.takeIf { it > 0 })
+        }
+        mutate(c, id(), payload, "Delete requested")
         load(c.id, false)
     }
 }

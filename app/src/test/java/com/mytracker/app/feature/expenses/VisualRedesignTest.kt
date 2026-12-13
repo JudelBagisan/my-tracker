@@ -384,6 +384,12 @@ class VisualRedesignTest {
         compose.onNodeWithText("Edit").assertDoesNotExist()
         compose.onNodeWithText("Delete").assertDoesNotExist()
         capture("shared-viewer")
+        compose.onNodeWithContentDescription("Export CSV").performClick()
+        awaitState { compose.onAllNodesWithText("CSV preview").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Share CSV").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("CSV preview").assertDoesNotExist()
+        compose.onNodeWithText("Read only").assertIsDisplayed()
         data.role = "owner"
         compose.onNodeWithContentDescription("Refresh").performClick()
         awaitState { controller.state.value.selected?.role?.name == "OWNER" }

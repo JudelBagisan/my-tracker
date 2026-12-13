@@ -148,12 +148,12 @@ class SharedControllerTest {
 
     @Test fun historyPagesRemoveDeletedRecordsAndRejectCrossBookRows() = runBlocking {
         val c = CollectionRef(data.book, "Test", true, Role.VIEWER)
-        val repo = SharedRepository(data.account) { _, _, body ->
+        val repo = SharedRepository(data.account, rpc = { _, _, body ->
             if (body.getValue("p_after").jsonPrimitive.long == 0L) JsonArray((1..100).map { data.entry(it) })
             else JsonArray(listOf(data.entry(101, deleted = true)))
-        }
+        })
         assertTrue(repo.records(c).isEmpty())
-        val invalid = SharedRepository(data.account) { _, _, _ -> JsonArray(listOf(data.entry(collection = data.other))) }
+        val invalid = SharedRepository(data.account, rpc = { _, _, _ -> JsonArray(listOf(data.entry(collection = data.other))) })
         assertTrue(runCatching { invalid.records(c) }.isFailure)
     }
 }

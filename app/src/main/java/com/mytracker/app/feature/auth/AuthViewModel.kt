@@ -36,6 +36,7 @@ class AuthViewModel(
     private val expenseSourceFactory: ((String, LocalDataController, AuthRepository) -> ExpenseDataSource)? = null,
     private val processOwned: Boolean = false,
     private val calendarSourceFactory: ((String, LocalDataController, AuthRepository) -> CalendarSource)? = null,
+    private val syncShared: (String) -> Unit = {},
     private val onAccountReady: (String) -> Unit = {},
     repositoryFactory: (CoroutineScope) -> AuthRepository,
 ) : ViewModel() {
@@ -62,7 +63,9 @@ class AuthViewModel(
         }
         if (account == expenseAccount) return
         expenseAccount = account
-        shared.bind(account)
+        shared.bind(account, account?.let { (localData as? com.mytracker.app.core.database.AccountStorage)?.repository(it) }) {
+            if (account != null) syncShared(account)
+        }
         calendar.bind(account?.let { calendarSourceFactory?.invoke(it, localData, repository) })
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
         if (account != null) onAccountReady(account)
