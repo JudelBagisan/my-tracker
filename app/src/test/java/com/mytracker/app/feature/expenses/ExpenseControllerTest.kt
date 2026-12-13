@@ -39,6 +39,22 @@ class ExpenseControllerTest {
         controller.start()
         controller.edit { it.copy(items = listOf(ItemInput(name="Rice", price="12.35", quantity="2"), ItemInput(name="Fare",price="15.00"))) }
     }
+    @Test fun quickAddKeepsDraft() = runTest {
+        val source = FakeSource()
+        val controller = ExpenseController(this)
+        controller.bind(source)
+        advanceUntilIdle()
+        controller.startInBook(id())
+        assertNull(controller.state.value.draft)
+        controller.startInBook(source.book.id)
+        controller.edit { it.copy(note = "Keep my draft") }
+        val draft = requireNotNull(controller.state.value.draft)
+        assertEquals(source.book.id, draft.bookId)
+        controller.startInBook(source.book.id)
+        assertEquals(draft, controller.state.value.draft)
+        assertEquals(0, source.calls)
+    }
+
     @Test fun duplicateTapSavesOnce() = runTest {
         val source = FakeSource(); val controller = ExpenseController(this)
         controller.bind(source); advanceUntilIdle(); fill(controller)

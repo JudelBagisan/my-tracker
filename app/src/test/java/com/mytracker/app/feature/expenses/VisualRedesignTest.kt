@@ -22,6 +22,8 @@ import com.mytracker.app.core.sync.UploadPhase
 import com.mytracker.app.core.sync.UploadState
 import com.mytracker.app.core.expense.*
 import com.mytracker.app.feature.home.HomeScreen
+import com.mytracker.app.feature.home.dashboard
+import com.mytracker.app.feature.home.Dashboard
 import com.mytracker.app.feature.shell.SettingsScreen
 import java.io.File
 import java.time.LocalDate
@@ -44,6 +46,53 @@ class VisualRedesignTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     @After fun close() { scope.cancel() }
     private fun id() = UUID.randomUUID().toString()
+
+    private fun homeData(): Dashboard {
+        val date = LocalDate.of(2026, 12, 13)
+        val book = LocalCollection(id(), id(), "expense_book", "Personal", 1)
+        val rows = listOf("Coffee" to "Food", "Jeepney" to "Transport",
+            "Groceries" to "Shopping", "Electricity" to "Bills").mapIndexed { i, (name, category) ->
+            val item = ExpenseItem(ExpenseId(id()), name, PhpMoney(listOf(12500L, 1600L, 135050L, 174000L)[i]),
+                category = ExpenseCategory(ExpenseId(id()), ExpenseId(book.id), category))
+            SavedExpense(Expense(ExpenseId(id()), ExpenseId(book.id), date.minusDays(i.toLong()), listOf(item)), i == 0, book.ownerId)
+        }
+        return requireNotNull(dashboard(book.ownerId, ExpenseUiState(books = listOf(book), saved = rows), date))
+    }
+
+    @Test fun dashboardActions() {
+        val data = homeData()
+        var dark by mutableStateOf(false)
+        var added = false
+        var opened = ""
+        var filter: ExpensePeriod? = null
+        var sync = false
+        compose.setContent {
+            MyTrackerTheme(darkTheme = dark) {
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    HomeScreen(data, data.date, { added = true }, { filter = it }, { opened = it }, { sync = true },
+                        Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+                        pending = 1, offline = dark)
+                }
+            }
+        }
+        capture("home-dashboard-light")
+        compose.onNodeWithText("₱3,231.50").performClick()
+        compose.runOnIdle { assertEquals(ExpensePeriod.MONTH, filter) }
+        compose.onNodeWithText("Today").performClick()
+        compose.runOnIdle { assertEquals(ExpensePeriod.DAY, filter) }
+        compose.onNodeWithText("Add expense").performClick()
+        compose.onNodeWithText("1 pending").performClick()
+        compose.onNodeWithText("Coffee").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(added && sync)
+            assertEquals(data.recent.first().expense.id.value, opened)
+            dark = true
+        }
+        compose.onNodeWithText("Offline · 1 pending").performScrollTo().assertIsDisplayed()
+        capture("home-dashboard-dark")
+        compose.onNodeWithText("View all").performClick()
+        compose.runOnIdle { assertEquals(ExpensePeriod.ALL, filter) }
+    }
 
     @Test fun filtersAndScreenshots() {
         val controller = ExpenseController(scope)
@@ -94,6 +143,7 @@ class VisualRedesignTest {
     }
 
     @Test @Config(qualifiers = "w375dp-h812dp") fun smallPhoneAndLargeText() {
+        val data = homeData()
         var settings by mutableStateOf(false)
         var start by mutableStateOf("Home")
         compose.setContent {
@@ -103,13 +153,13 @@ class VisualRedesignTest {
                     Surface(Modifier.fillMaxSize()) {
                         val modifier=Modifier.fillMaxSize().then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())).padding(20.dp)
                         if(settings) SettingsScreen("test@example.com",null,false,false,{},start,3,{start=it},modifier)
-                        else HomeScreen({settings=true},{},modifier)
+                        else HomeScreen(data, data.date, {settings=true}, {}, {}, {}, modifier)
                     }
                 }
             }
         }
         capture("home-large-text")
-        compose.onNodeWithText("Open expenses").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Add expense").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Start screen").performScrollTo().performClick()
         compose.onNodeWithText("Calendar").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Calendar",start) }
@@ -171,10 +221,11 @@ class VisualRedesignTest {
     }
 
     @Test @Config(qualifiers = "w873dp-h393dp-land") fun landscapeHome() {
+        val data = homeData()
         compose.setContent { MyTrackerTheme { Surface(Modifier.fillMaxSize()) {
-            HomeScreen({}, {}, Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp))
+            HomeScreen(data, data.date, {}, {}, {}, {}, Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp))
         } } }
-        compose.onNodeWithText("Open expenses").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Add expense").performScrollTo().assertIsDisplayed()
         capture("home-landscape")
     }
 }

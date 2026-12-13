@@ -37,28 +37,41 @@ data class ExpenseFilter(
 data class ExpenseMatch(val saved: SavedExpense, val matchingTotal: PhpMoney)
 data class ExpensePage(val rows: List<ExpenseMatch>, val count: Int, val page: Int, val pages: Int, val totalText: String)
 
-/** Pages a stable local snapshot. Category totals include only the matching items. */
-fun browseExpenses(saved: List<SavedExpense>, filter: ExpenseFilter, page: Int, pageSize: Int = 20): ExpensePage {
-    require(pageSize in 1..100)
-    val range = filter.range()
+internal fun ExpenseFilter.matchingItems(expense: Expense): List<ExpenseItem> =
+    if (categoryId.isEmpty()) expense.items else expense.items.filter {
+        if (categoryId == "uncategorized") it.category == null else it.category?.id?.value == categoryId
+    }
+
+/** The list and reports filter the same full snapshot before sorting or paging. */
+internal fun matchingExpenses(saved: List<SavedExpense>, filter: ExpenseFilter,
+    range: ClosedRange<LocalDate>? = filter.range()): List<ExpenseMatch> {
+    val until = range?.endInclusive?.plusDays(1) ?: LocalDate.MAX
+    val search = filter.search.trim()
     val min = filter.minimum.takeIf { it.isNotBlank() }?.let(PhpMoney::parse)
     val max = filter.maximum.takeIf { it.isNotBlank() }?.let(PhpMoney::parse)
     require(min == null || max == null || min.centavos <= max.centavos) { "Minimum amount exceeds maximum" }
-    val matches = saved.mapNotNull { row ->
+    return saved.mapNotNull { row ->
         val expense = row.expense
-        if (range != null && expense.date !in range || filter.bookId.isNotEmpty() && expense.bookId.value != filter.bookId ||
+        if (range != null && (expense.date < range.start || expense.date >= until) ||
+            filter.bookId.isNotEmpty() && expense.bookId.value != filter.bookId ||
             filter.payment.isNotEmpty() && expense.paymentMethod.name != filter.payment ||
             filter.contributorId.isNotEmpty() && row.contributorId != filter.contributorId) return@mapNotNull null
-        val search = filter.search.trim()
         if (search.isNotEmpty() && !expense.note.contains(search, true) && expense.items.none { it.name.contains(search,true) }) return@mapNotNull null
-        val items = expense.items.filter {
-            filter.categoryId.isEmpty() || if (filter.categoryId == "uncategorized") it.category == null else it.category?.id?.value == filter.categoryId
-        }
+        val items = filter.matchingItems(expense)
         if (items.isEmpty()) return@mapNotNull null
-        val total = items.fold(PhpMoney.ZERO) { sum, item -> sum + item.total }
+        val total = if (filter.categoryId.isEmpty()) expense.total else items.fold(PhpMoney.ZERO) { sum, item -> sum + item.total }
         if (min != null && total.centavos < min.centavos || max != null && total.centavos > max.centavos) return@mapNotNull null
         ExpenseMatch(row, total)
     }
+}
+
+internal fun List<ExpenseMatch>.totalCentavos(): BigInteger =
+    fold(BigInteger.ZERO) { total, row -> total + BigInteger.valueOf(row.matchingTotal.centavos) }
+
+/** Pages a stable local snapshot. Category totals include only the matching items. */
+fun browseExpenses(saved: List<SavedExpense>, filter: ExpenseFilter, page: Int, pageSize: Int = 20): ExpensePage {
+    require(pageSize in 1..100)
+    val matches = matchingExpenses(saved, filter)
     val order = when (filter.sort) {
         ExpenseSort.NEWEST -> compareByDescending<ExpenseMatch> { it.saved.expense.date }
         ExpenseSort.OLDEST -> compareBy<ExpenseMatch> { it.saved.expense.date }
@@ -68,7 +81,7 @@ fun browseExpenses(saved: List<SavedExpense>, filter: ExpenseFilter, page: Int, 
     val sorted = matches.sortedWith(order)
     val pages = maxOf(1, (sorted.size + pageSize - 1) / pageSize)
     val current = page.coerceIn(0, pages - 1)
-    val sum = sorted.fold(BigInteger.ZERO) { total, row -> total + BigInteger.valueOf(row.matchingTotal.centavos) }
+    val sum = sorted.totalCentavos()
     val totalText = "${sum / BigInteger.valueOf(100)}.${(sum % BigInteger.valueOf(100)).toString().padStart(2,'0')}"
     return ExpensePage(sorted.drop(current * pageSize).take(pageSize), sorted.size, current, pages, totalText)
 }

@@ -27,10 +27,10 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 11
+.\scripts\build-local.ps1 -BuildNumber 12
 ```
 
-Build 11 is the current verified APK. Use 12 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
+Build 12 is the current verified APK. Use 13 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 
@@ -47,7 +47,7 @@ Authentication has JVM unit tests, and local storage uses host-side Robolectric 
 
 ## Install and verify
 
-Install build 11 over the existing app to preserve your queue. Sync online before signing out. Only uploaded purchases can be restored from the cloud. See the [two-device checks](expense-sync.md#redmi-10c-review).
+Install build 12 over the existing app to preserve your queue. Sync online before signing out. Only uploaded purchases can be restored from the cloud. See the [Home checks](dashboard-reports.md#redmi-10c-checks) and [two-device checks](expense-sync.md#redmi-10c-review).
 
 Transfer `dist/my-tracker-dev-<number>.apk` to the Redmi 10C and open it to install. Allow installation from the chosen file-transfer app if Android requests it. Keep the existing development signing key for later updates.
 

@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-F12 and F13 add two-way expense sync and conflict review in build 11. See [sync behavior and phone checks](docs/expense-sync.md) and [progress](docs/progress.md). Device acceptance is pending.
+Build 12 covers the Home dashboard and spending report calculations. See [calculation rules and phone checks](docs/dashboard-reports.md) and [progress](docs/progress.md). F16 will add the Insights interface.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The December 13 batch covers F12 and F13.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F14 and F15.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -420,7 +420,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F14 — Home dashboard
 
-- Status: pending
+- Status: awaiting_device_check
+- Home now links today's and this month's spending to Expenses and provides quick add, draft resume, recent purchases and sync status.
 - Depends on: F09, F12.
 - Scope: today/month totals, recent expenses, quick add, and synchronization status. Reserve the upcoming-activities area until activities exist.
 - Acceptance: totals match expense data and selected books; shared spending is not silently included; unsynced records are represented consistently.
@@ -428,7 +429,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F15 — Spending report calculations
 
-- Status: pending
+- Status: done
+- [Reporting rules](docs/dashboard-reports.md) cover complete personal-book data, category subtotals, normalized item names, daily totals, biggest purchase and previous-period comparisons.
 - Depends on: F09, F12.
 - Scope: period/category aggregates, biggest purchase, top items, date comparisons, and permission-preserving cloud report queries where needed.
 - Acceptance: totals match independently checked fixtures across month/year boundaries; reports include the full period rather than one page; empty comparison periods do not divide by zero.

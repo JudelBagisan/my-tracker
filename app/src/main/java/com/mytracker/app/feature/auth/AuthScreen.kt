@@ -70,6 +70,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
                     }
                 }
             } else MyTrackerApp(
+                accountId = requireNotNull(state.session.userId),
                 accountEmail = state.session.email.orEmpty(),
                 authMessage = if (state.session.refreshFailed)
                     "Your session could not refresh. Connect to the internet to access cloud data." else state.message,

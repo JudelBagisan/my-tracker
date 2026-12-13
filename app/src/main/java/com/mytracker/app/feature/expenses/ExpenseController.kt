@@ -88,9 +88,11 @@ class ExpenseController(private val scope: CoroutineScope) {
             } finally { if (epoch == generation) mutableState.update { it.copy(loading = false) } }
         }
     }
-    fun start() {
+    fun start() = startInBook(state.value.filter.bookId)
+
+    fun startInBook(bookId: String) {
         if (state.value.loading || state.value.saving || state.value.draft != null) return
-        val book = state.value.books.firstOrNull() ?: return
+        val book = state.value.books.firstOrNull { bookId.isEmpty() || it.id == bookId } ?: return
         mutableState.update { it.copy(draft = ExpenseDraft(bookId = book.id), selectedId = null, error = null, notice = null) }
     }
     fun edit(change: (ExpenseDraft) -> ExpenseDraft) {

@@ -139,3 +139,16 @@ Use [the two-device script](expense-sync.md#redmi-10c-review) with one personal 
 | Manual edits and confirmed choices converge across phones | Pending phone test |
 | A newer edit during review requires another decision | Pending phone test |
 | TalkBack, keyboard, large text and dark theme in review | Pending phone test |
+
+## F14 and F15 — build 12
+
+Follow the [Home checklist](dashboard-reports.md#redmi-10c-checks). F15 is a calculation layer. The Insights interface comes in F16.
+
+| Check | Result |
+|---|---|
+| Update over build 11 and verify saved purchases remain | Pending phone test |
+| Today and month totals open matching lists for the selected book | Pending phone test |
+| Quick add, draft resume, View all and recent purchase details | Pending phone test |
+| Pending edits, deletion, Undo, conflict review and reconnect | Pending phone test |
+| Date changes at Manila midnight and after returning to the app | Pending phone test |
+| Dark mode, landscape, large text and TalkBack | Pending phone test |

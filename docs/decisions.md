@@ -145,6 +145,13 @@
 - Review uses a scrollable list and stacked version cards for small screens. The existing editor supports manual reconciliation. Confirm before discarding changes. Preserve a stale open draft by offering a separate copy.
 - Check for updates at account opening, foreground return, queued work and user refresh. There is no persistent live subscription. This batch stops before F14.
 
+## F14 and F15 — December 13, 2026
+
+- Use the signed-in account's personal book and active Room snapshot. Changes awaiting upload count once, with local deletions excluded. Keep the chosen book when navigating from Home and reset other filters for direct period links.
+- Use one set of purchase and item filters for list totals and reports. Aggregate before paging. Report centavos use BigInteger, and percentage comparisons use BigDecimal with a nullable zero baseline. See [the calculation rules](dashboard-reports.md#calculation-rules).
+- No new Supabase report endpoint or local schema change is needed. Continue treating a missing or ambiguous book as unavailable. Explicit membership and personal-book metadata will be needed for shared reporting.
+- Keep the existing green Material 3 theme. Show a prominent monthly amount, a separate Today link, one add or resume action and four recent purchases. Display the sync state and distinguish queued changes from purchase counts. Keep charts and activities for their own features.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

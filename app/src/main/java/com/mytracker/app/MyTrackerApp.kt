@@ -44,7 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mytracker.app.core.designsystem.TrackerSpacing
-import com.mytracker.app.feature.home.HomeScreen
+import com.mytracker.app.feature.home.HomeRoute
 import com.mytracker.app.feature.shell.FeaturePlaceholder
 import com.mytracker.app.feature.shell.SettingsScreen
 import com.mytracker.app.feature.expenses.ExpenseController
@@ -54,6 +54,7 @@ import com.mytracker.app.core.sync.UploadState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyTrackerApp(
+    accountId: String,
     accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
     startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
     expenses: ExpenseController,
@@ -145,10 +146,10 @@ fun MyTrackerApp(
                 when {
                     settingsOpen -> SettingsScreen(accountEmail, authMessage, accountBusy, signingOut, onSignOut,
                         startDestination, pendingCount, onStartDestinationChange, contentModifier, upload, retryUpload)
-                    destination == AppDestination.Home -> HomeScreen(
-                        modifier = contentModifier,
+                    destination == AppDestination.Home -> HomeRoute(
+                        accountId, expenses, upload, pendingCount, retryUpload,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },
-                        onOpenCalendar = { destinationName = AppDestination.Calendar.name },
+                        modifier = contentModifier,
                     )
                     destination == AppDestination.Expenses -> ExpenseScreen(expenses,
                         Modifier.widthIn(max = 720.dp).fillMaxSize(), pendingCount, upload, retryUpload)

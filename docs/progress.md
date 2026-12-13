@@ -2,7 +2,15 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F12 and F13 implemented.** Build 11 adds personal expense downloads and conflict review. Phone acceptance remains unreported for F05–F09, the redesign, and F11–F13. The user accepted the core shell and authentication sequence through F03.
+**F14 dashboard implemented and F15 calculations added.** Build 12 retains two-way sync and conflict review. Phone acceptance remains unreported for F05–F09, the redesign and F11–F14. The user accepted the core shell and authentication sequence through F03.
+
+## F14 and F15 dashboard and spending reports
+
+- Applied Kotlin Patterns, Coroutines/Flow and UI/UX Pro Max. The requested batch stops before F16. See [the calculation rules and phone checklist](dashboard-reports.md).
+- Home shows the selected personal book's current month, today and four recent purchases. Tap a total for the matching list, a row for details or the add button to create a purchase or resume a draft. The date follows Manila time. The status control shows sync, conflicts, offline state and queued operations.
+- SpendingReport uses the complete accessible local snapshot with shared filter logic, daily totals, category and normalized item groupings, biggest purchase, previous periods and zero-safe comparisons. No changes to Supabase, Room schema or signing identity.
+- **78 Android tests passed**, zero failed, errored or skipped. Six new spending tests check independently calculated values, boundaries, zero baselines, normalized names, scope and paging. Two more tests cover Home actions and draft preservation. Lint reported zero errors and 36 warnings (17 version advisories, 18 unused resources and one modifier convention).
+- Inspected the Home renders with synthetic purchases in light and dark themes, 2× text and landscape. The isolated Compose previews under `app/build/ui-review/` exclude system and app bars. Actual Redmi 10C appearance, TalkBack, network transitions and date rollover await phone checks. Build log in `.tools/home-reports.log`.
 
 ## F12 and F13 personal sync
 
@@ -76,10 +84,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-11.apk`, version `0.1.11-dev`, code 11, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `bd87b4679a4915da98cb2d5fecf9d377832416f10a2bf145d6caa7ac0b187bb6`.
+- Latest verified APK is `dist/my-tracker-dev-12.apk`, version `0.1.12-dev`, code 12, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `e0e379cd451e1d8b687cddd45b1a7e263f51b67a9bc250b7b0e56817cd915b1c`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 11 syncs personal expenses in both directions. Signing out clears local data after confirmation. Only uploaded copies can be restored. The dashboard, calendar records, insights and sharing remain pending.
+- Build 12 adds the Home dashboard and spending calculations. Only uploaded copies can be restored after signing out. The Insights interface, calendar records and sharing remain pending.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -103,11 +111,11 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 11 on the phone](expense-sync.md#redmi-10c-review). The next feature is F14, the Home dashboard. Use the local expense snapshot, make pending changes clear and avoid double counting cloud and phone versions.
+Review [build 12 on the Redmi 10C](dashboard-reports.md#redmi-10c-checks). The next feature is F16, the Insights interface. Use the same PersonalSpending report for charts and accessible lists. Keep the selected period and filters visible.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **12 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **13 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 
