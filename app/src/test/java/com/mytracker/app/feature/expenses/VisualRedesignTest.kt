@@ -99,6 +99,64 @@ class VisualRedesignTest {
         capture("insights-ranked")
     }
 
+    @Test fun reviewActivity() {
+        val row = EventDraft(id(), title = "Phone title", allDay = true).record()
+        val pair = com.mytracker.app.core.database.ActivityConflict(row, row.copy(title = "Cloud title", serverRevision = 2))
+        var decision: Resolution? = null
+        compose.setContent {
+            MyTrackerTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    ActivityReview(pair, false) { _, value -> decision = value }
+                }
+            }
+        }
+        compose.onNodeWithText("Review changes").performClick()
+        compose.onNodeWithText("Cloud title").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Use cloud version").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertNull(decision) }
+        compose.onNodeWithText("Keep phone version").performScrollTo().performClick()
+        compose.onNodeWithText("Confirm").performClick()
+        compose.runOnIdle { assertEquals(Resolution.PHONE, decision) }
+    }
+
+    @Test fun agendaNavigation() {
+        val controller = CalendarController(scope)
+        val calendar = LocalCollection(id(), id(), "calendar", "Personal", 1)
+        val date = LocalDate.of(2026, 12, 31)
+        val shift = EventDraft(calendar.id, title = "Evening shift", date = date, time = java.time.LocalTime.of(23, 30), hasEnd = true)
+        val rows = listOf(shift.record(), shift.copy(id = id(), title = "Call", hasEnd = false).record(),
+            EventDraft(calendar.id, title = "Holiday", date = date, allDay = true).record())
+        controller.bind(object : CalendarSource {
+            override suspend fun calendar() = calendar
+            override suspend fun list(calendarId: String) = rows
+            override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) = Unit
+        })
+        compose.setContent {
+            MyTrackerTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    CalendarScreen(controller, Modifier.fillMaxSize())
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { controller.navigate(date) }
+        compose.onNodeWithText("Holiday").assertIsDisplayed()
+        capture("agenda-day")
+        compose.onNodeWithContentDescription("Next day").performClick()
+        compose.onNodeWithText("Evening shift").assertIsDisplayed()
+        compose.onNodeWithText("Holiday").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Filter activities").performClick()
+        compose.onNodeWithText("Title, location or notes").performTextInput("Holiday")
+        compose.onNodeWithText("Apply").performClick()
+        compose.onNodeWithText("No matching activities").assertIsDisplayed()
+        compose.onNodeWithText("Week").performClick()
+        capture("agenda-week")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Thu, Dec 31, 2026"))
+        compose.onNodeWithText("Thu, Dec 31, 2026").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(date, controller.state.value.day); assertFalse(controller.state.value.weekly) }
+    }
+
     @Test fun activityViews() {
         val controller = CalendarController(scope)
         val calendar = LocalCollection(id(), id(), "calendar", "Personal", 1)

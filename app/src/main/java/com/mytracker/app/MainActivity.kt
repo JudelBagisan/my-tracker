@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
                 AuthViewModel(localFactory = { uploads.storage }, processOwned = true,
                     onAccountReady = { uploads.enqueue(it, ExistingWorkPolicy.KEEP) },
                     calendarSourceFactory = { account, local, auth ->
-                        LocalCalendarSource(account, auth as PersonalCollectionSource) {
+                        LocalCalendarSource(account, auth as PersonalCollectionSource, { uploads.enqueue(account) }) {
                             (local as AccountStorage).repository(account)
                         }
                     },

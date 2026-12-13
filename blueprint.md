@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 13 adds Insights and local calendar activities. See [usage and phone checks](docs/insights-calendar.md) and [progress](docs/progress.md). Activity sync begins in F18.
+Build 14 adds personal calendar synchronization and daily and weekly agendas. See [usage and phone checks](docs/activity-sync-agenda.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F16 and F17.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F18 and F19.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -448,7 +448,7 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 ### F17 — Activity storage and local editing
 
 - Status: awaiting_device_check
-- [Personal calendar](docs/insights-calendar.md) includes local editing, date and time zone validation, Room v5, an activity outbox and owner-only cloud reads. Confirmed sign-out discards unsynced activities.
+- [Personal calendar](docs/insights-calendar.md) includes local editing, date and time zone validation, Room v5, an activity outbox and owner-only cloud reads. F18 now syncs these activities. Confirmed discard still removes pending changes.
 - Depends on: F05, F13.
 - Scope: activity schema/RLS, Room models, date/time/all-day validation, and local add/detail/edit/delete/status screens.
 - Acceptance: timed/all-day events survive restart; invalid end times are rejected; dates/timezones round-trip correctly; changes enter the outbox.
@@ -456,7 +456,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F18 — Activity synchronization
 
-- Status: pending
+- Status: awaiting_device_check
+- [Calendar sync](docs/activity-sync-agenda.md) uses owner-authorized writes, ordered replay, background retries and two-version review.
 - Depends on: F17.
 - Scope: extend the existing sync contract to activity records, deletes, and conflicts; keep reminder preferences separate from shared event content.
 - Acceptance: two installations converge; concurrent changes use the existing conflict flow; canceled/deleted events are propagated without reappearing.
@@ -464,7 +465,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F19 — Day and week agenda
 
-- Status: pending
+- Status: awaiting_device_check
+- [Day and week views](docs/activity-sync-agenda.md) include date selection, Manila hourly groups, Monday weeks, overlapping and overnight events, all-day plans and filters.
 - Depends on: F17.
 - Scope: selected-date navigation, daily hourly timeline, weekly agenda, filters, overlaps, and all-day event area.
 - Acceptance: cross-midnight/overlapping events are visible; filtered lists and dates agree; day selection opens the correct agenda.

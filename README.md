@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-**Build 13 adds spending charts and a personal calendar.** Open Insights to filter a period, compare totals, review categories and see your largest purchases. Calendar supports timed and all-day activities offline after setup. **Activities stay on this phone and are lost on confirmed sign-out.** Sync and reminders are still pending for activities. See [usage and phone checks](docs/insights-calendar.md).
+**Build 14 adds personal activity sync and day and week agendas.** Calendar supports filtering, overnight plans and conflict review. Install over build 13 and connect to sync existing activities. Only synced records can be restored after sign-out. See [Calendar sync and agenda](docs/activity-sync-agenda.md).
 
 Personal expenses sync between installations. Sign in online to download synced purchases. Offline changes upload when connected. Open Expenses to review competing edits, retry a sync or download the full history again. Unsynced purchases can still be lost if you discard them at sign-out. See [sync behavior and phone checks](docs/expense-sync.md).
 

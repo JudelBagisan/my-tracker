@@ -156,3 +156,7 @@ Follow the [Home checklist](dashboard-reports.md#redmi-10c-checks). F15 is a cal
 ## F16 and F17 — build 13
 
 Pending on the Redmi 10C. Use the [Insights and Calendar checklist](insights-calendar.md#redmi-10c-checks) to check chart values, large text, TalkBack, offline events, time zones, deletion and updating over build 12. Stay signed in to keep local activities.
+
+## F18 and F19 — build 14
+
+Pending on the Redmi 10C. Follow the [Calendar sync and agenda checklist](activity-sync-agenda.md#redmi-10c-checks), including an upgrade over build 13 and a second installation signed into the same account.

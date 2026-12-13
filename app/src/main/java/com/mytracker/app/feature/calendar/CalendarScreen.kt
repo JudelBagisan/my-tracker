@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytracker.app.R
+import com.mytracker.app.core.sync.UploadPhase
 import com.mytracker.app.core.database.*
 import com.mytracker.app.core.designsystem.*
 import com.mytracker.app.feature.expenses.ChoiceField
@@ -29,7 +30,7 @@ import java.util.Locale
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 private val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-private fun ActivityRow.hours(): String {
+internal fun ActivityRow.hours(): String {
     val start = start() ?: return "All day"
     val end = end()
     val until = when {
@@ -41,11 +42,12 @@ private fun ActivityRow.hours(): String {
 }
 
 @Composable
-internal fun CalendarScreen(controller: CalendarController, modifier: Modifier = Modifier) {
+internal fun CalendarScreen(controller: CalendarController, modifier: Modifier = Modifier,
+    phase: UploadPhase = UploadPhase.IDLE, retry: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
     val draft = state.draft
     val selected = state.events.firstOrNull { it.id == state.selected }
-    var prompt by rememberSaveable { mutableStateOf("") }
+    var prompt by rememberSaveable(state.selected, selected?.localRevision) { mutableStateOf("") }
     val offline = isOffline()
     LaunchedEffect(controller) { controller.open() }
     fun back() {
@@ -62,6 +64,13 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
         }
         return
     }
+    val agenda = remember(state.events, state.day, state.weekly, state.filter) {
+        agenda(state.events, state.day, state.weekly, state.filter)
+    }
+    val conflict = state.conflicts.firstOrNull { it.phone.id == selected?.id }
+    val stale = draft?.original?.let { original ->
+        original.localRevision != selected?.localRevision || conflict != null
+    } == true
     key(draft?.id, state.selected) {
         LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -70,7 +79,13 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                     draft != null -> if (draft.original == null) "New activity" else "Edit activity"
                     selected != null -> "Activity"
                     else -> "Calendar"
-                }, if (draft == null && selected == null) state.calendar?.name else null) {
+                }, if (draft == null && selected == null) "Asia/Manila" else null) {
+                    if (draft == null && selected == null) {
+                        IconButton(onClick = retry, enabled = phase != UploadPhase.UPLOADING) {
+                            TrackerIcon(R.drawable.ic_refresh, "Sync activities")
+                        }
+                        AgendaFilters(state.filter, controller::filter)
+                    }
                     if (draft != null || selected != null) IconButton(onClick = ::back, enabled = !state.busy) {
                         TrackerIcon(R.drawable.ic_back, "Back to calendar")
                     }
@@ -79,7 +94,7 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
             if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (draft == null && state.error != null) item {
                 Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                if (state.calendar == null) OutlinedButton(onClick = controller::open) { Text("Retry") }
+                if (state.calendar == null || state.error?.contains("refresh calendar") == true) OutlinedButton(onClick = controller::open) { Text("Retry") }
             }
             when {
                 draft != null -> {
@@ -89,8 +104,9 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp)
                                 .semantics { liveRegion = LiveRegionMode.Polite })
                         }
-                        Button(onClick = controller::save, enabled = !state.busy,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel(R.drawable.ic_check, "Save activity") }
+                        if (stale) Text("Activity changed. Save your edits separately or go back to review.")
+                        Button(onClick = if (stale) controller::saveCopy else controller::save, enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel(R.drawable.ic_check, if (stale) "Save as new activity" else "Save activity") }
                     }
                 }
                 selected != null -> {
@@ -108,10 +124,11 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                             Text(selected.status.label, style = MaterialTheme.typography.titleMedium)
                             if (selected.location.isNotBlank()) Text(selected.location)
                             if (selected.notes.isNotBlank()) Text(selected.notes)
-                            ActionLabel(R.drawable.ic_phone, "On this phone only")
+                            if (selected.id in state.pending) ActionLabel(R.drawable.ic_phone, "Pending sync")
                         }
                     }
-                    item {
+                    if (conflict != null) item { ActivityReview(conflict, state.busy, controller::resolve) }
+                    else item {
                         Button(onClick = controller::start, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                             ActionLabel(R.drawable.ic_edit, "Edit activity")
                         }
@@ -120,41 +137,7 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                             modifier = Modifier.fillMaxWidth()) { ActionLabel(R.drawable.ic_delete, "Delete activity") }
                     }
                 }
-                state.calendar != null -> {
-                    item {
-                        Button(onClick = controller::start, enabled = !state.busy,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel(R.drawable.ic_add, "Add activity") }
-                        Spacer(Modifier.height(12.dp))
-                        ActionLabel(R.drawable.ic_phone, if (offline) "Offline · On this phone only" else "On this phone only")
-                    }
-                    if (state.events.isEmpty()) item {
-                        TrackerCard {
-                            IconTile(R.drawable.ic_calendar)
-                            Text("No activities yet", style = MaterialTheme.typography.titleLarge)
-                            Text("Add an appointment or an all-day plan.")
-                        }
-                    }
-                    items(state.events, key = { it.id }) { row ->
-                        Card(onClick = { controller.select(row.id) },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(when (row.status) {
-                                    EventStatus.COMPLETED -> R.drawable.ic_check
-                                    EventStatus.CANCELED -> R.drawable.ic_close
-                                    else -> R.drawable.ic_calendar
-                                })
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(row.title, style = MaterialTheme.typography.titleMedium)
-                                    Text(row.date().format(dateFormat), style = MaterialTheme.typography.bodyMedium)
-                                    Text(row.hours() + (row.zone?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
-                                    Text(row.status.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                }
-                                TrackerIcon(R.drawable.ic_chevron)
-                            }
-                        }
-                    }
-                }
+                state.calendar != null -> agendaItems(agenda, controller, state, offline, phase)
             }
         }
     }

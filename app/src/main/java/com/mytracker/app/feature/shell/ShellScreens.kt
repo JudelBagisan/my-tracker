@@ -71,6 +71,15 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
         TrackerCard {
             ActionLabel(R.drawable.ic_phone, "Expense sync")
             Text(upload.label(pendingCount), style = MaterialTheme.typography.titleLarge)
+            val calendarStatus = when (upload.activityPhase) {
+                UploadPhase.CONFLICT -> "Review changes in Calendar"
+                UploadPhase.FINISHED -> "Activities synced"
+                UploadPhase.INVALID, UploadPhase.PAUSED, UploadPhase.AUTH -> "Calendar sync paused"
+                UploadPhase.UPLOADING -> "Syncing activities…"
+                UploadPhase.QUEUED, UploadPhase.MORE, UploadPhase.RETRYING -> "Calendar sync scheduled"
+                else -> null
+            }
+            calendarStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             OutlinedButton(onClick = retryUpload, enabled = upload.phase != UploadPhase.UPLOADING) {
                 ActionLabel(R.drawable.ic_refresh, if (pendingCount > 0) "Retry upload" else "Sync now")
             }
@@ -78,7 +87,7 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
         Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out?") },
-        text = { Text("Signing out clears purchases and local activities on this phone. Only synced purchases can be restored.") },
+        text = { Text("Signing out clears purchases and local activities on this phone. Synced purchases and activities return when you sign in online.") },
         confirmButton = { TextButton(onClick = { confirmLogout = false; onSignOut() }) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Stay signed in") } })
     if(chooseStart) AlertDialog(onDismissRequest = { chooseStart = false }, title = { Text("Start screen") },

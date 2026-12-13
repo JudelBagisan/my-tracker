@@ -203,6 +203,22 @@ class AccountStorage(
 
         internal suspend fun activityQueue() = access { it.database.activities().pending() }
 
+        internal fun activityChanges() = flow {
+            emitAll(access { it.database.activities().changes() })
+        }.flowOn(Dispatchers.IO)
+        internal suspend fun calendarSnapshot(calendar: String) = access {
+            it.database.calendarSnapshot(it.accountId, calendar)
+        }
+        internal suspend fun activityHead() = access { it.database.activities().head() }
+        internal suspend fun activityPosition(calendar: String) = access { it.database.activities().position(calendar) ?: 0L }
+        internal suspend fun activityConflicts() = access { it.database.activities().conflicts().isNotEmpty() }
+        internal suspend fun acknowledgeActivity(op: ActivityOperation, receipt: kotlinx.serialization.json.JsonObject) =
+            access { it.database.ackActivity(it.accountId, op, receipt) }
+        internal suspend fun applyActivities(calendar: String, after: Long, page: JsonArray) =
+            access { it.database.applyActivities(it.accountId, calendar, after, page) }
+        internal suspend fun resolveActivity(pair: ActivityConflict, choice: Resolution) =
+            access { it.database.resolveActivity(it.accountId, pair, choice) }
+
         suspend fun expenses(): List<Expense> = access { session ->
             session.database.withTransaction {
                 val dao = session.database.expenses()

@@ -56,7 +56,7 @@ class ExpenseStorageTest {
             assertEquals(book, db.records().collections().single().id)
             assertEquals(op, db.records().pending().single().operationId)
             assertTrue(db.expenses().all().isEmpty())
-            assertEquals(5, db.openHelper.writableDatabase.version)
+            assertEquals(6, db.openHelper.writableDatabase.version)
         } finally { db.close() }
     }
 
@@ -189,7 +189,10 @@ class ExpenseStorageTest {
     @Test fun upgradePreservesV3() = upgradeWithPurchase(3)
     @Test fun upgradePreservesV4() = upgradeWithPurchase(4)
 
+    @Test fun upgradePreservesV5() = upgradeWithPurchase(5)
+
     private fun upgradeWithPurchase(version: Int) = runBlocking {
+        val calendar = id(); val event = id(); val queued = id()
         val account=id(); val book=id(); val expense=id(); val item=id(); val operation=id()
         val name="tracker-${AccountStorage.accountFileKey(account)}.db"
         val file=context.getDatabasePath(name); file.parentFile!!.mkdirs()
@@ -208,11 +211,21 @@ class ExpenseStorageTest {
             db.execSQL("INSERT INTO outbox VALUES (1, ?, ?, '{}', 1)",arrayOf(operation,book))
             val setup=schema.getJSONArray("setupQueries")
             for(i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            if (version == 5) {
+                db.execSQL("INSERT INTO collections VALUES (?, ?, 'calendar', 'Personal', 1, 1)",arrayOf(calendar,account))
+                db.execSQL("INSERT INTO activities VALUES (?, ?, 'Holiday', '2026-12-31', NULL, NULL, NULL, '', '', 'SCHEDULED', 1, NULL, NULL)",
+                    arrayOf(event,calendar))
+                db.execSQL("INSERT INTO activity_outbox VALUES (1, ?, ?, '{}')",arrayOf(queued,event))
+            }
             db.version=version
         }
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default); val storage=AccountStorage(context,scope)
         try {
             storage.switchAccount(account); val repo=storage.repository(account)
+            if (version == 5) {
+                assertEquals(event, repo.calendarEvents(calendar).single().id)
+                assertEquals(queued, repo.activityHead()?.operationId)
+            }
             val existing=repo.expenses().single()
             assertEquals(expense,existing.id.value); assertEquals(item,existing.items.single().id.value)
             assertEquals(25100L,existing.total.centavos)
@@ -224,7 +237,7 @@ class ExpenseStorageTest {
                 val tombstone=db.expenses().expense(expense)!!
                 assertNotNull(tombstone.deletedAt); assertEquals(5L,tombstone.serverRevision)
                 assertEquals(item,db.expenses().items(expense).single().id)
-                assertTrue(db.expenses().all().isEmpty()); assertEquals(5,db.openHelper.writableDatabase.version)
+                assertTrue(db.expenses().all().isEmpty()); assertEquals(6,db.openHelper.writableDatabase.version)
             } finally { db.close() }
         } finally { storage.close(); scope.cancel() }
     }

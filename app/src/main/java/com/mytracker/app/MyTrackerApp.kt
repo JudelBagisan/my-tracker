@@ -157,7 +157,8 @@ fun MyTrackerApp(
                     )
                     destination == AppDestination.Expenses -> ExpenseScreen(expenses,
                         Modifier.widthIn(max = 720.dp).fillMaxSize(), pendingCount, upload, retryUpload)
-                    destination == AppDestination.Calendar -> CalendarScreen(calendar, Modifier.widthIn(max = 720.dp).fillMaxSize())
+                    destination == AppDestination.Calendar -> CalendarScreen(calendar, Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        upload.activityPhase, retryUpload)
                     destination == AppDestination.Insights -> InsightsScreen(accountId, expenses, upload, pendingCount,
                         retryUpload, Modifier.widthIn(max = 720.dp).fillMaxSize())
                     else -> FeaturePlaceholder(destination, contentModifier)

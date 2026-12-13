@@ -2,7 +2,16 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F16 Insights and F17 personal activities implemented.** Physical checks after F03 are still outstanding. The user accepted the core shell and authentication sequence through F03.
+**F18 activity synchronization and F19 day and week agendas implemented.** Physical acceptance after F03 is still pending. See the [Calendar guide and two-device checks](activity-sync-agenda.md).
+
+## F18 and F19 · Build 14
+
+- Used the local Kotlin Patterns, Coroutines/Flow, UI/UX Pro Max, Supabase and Supabase Postgres Best Practices skills.
+- Room v6 preserves v5 activities and queued edits. The existing account-bound worker runs separate expense and activity sync passes. Receipts rebase only the next edit to the same event. Ordered downloads and conflict snapshots survive restart. A confirmed phone copy after a remote deletion gets a new ID.
+- Calendar has Day, Week, date navigation, Today, status and text filters, all-day plans and hourly groups in Manila time. Overlaps and overnight continuations have explicit labels. Review remains available outside the current dates and filters.
+- Applied `20261213034244_activity_sync_contract.sql` to the hosted development project. Local and hosted normalized migration MD5 match at `a24414faa88acec80d67b15263d1cdbb`. Rollback-only tests passed locally and on Supabase. Two local PostgreSQL clients verified write races, retry receipts, cancellation and deletion. The nine anonymous API checks all returned 401. No new advisor security issue was reported. Existing leaked-password protection and private expense history policy findings remain.
+- **93 Android tests passed**, zero failures, errors or skips. This includes two Room replicas with a simulated remote, an upgrade from build 13 with pending changes, conflict confirmation, overnight boundaries, filtering and week drill-down. The filter dialog timed out in a host UI test. The replacement bottom sheet passed the same search sequence. Inspected the synthetic day and week renders in `app/build/ui-review/`. Lint reported zero errors and 36 warnings. Build log in `.tools/agenda-check.log`.
+- No Android device was connected. Actual two-device sync over authenticated HTTP, background execution on the Redmi 10C and physical accessibility checks are pending.
 
 ## F16 and F17 · Build 13
 
@@ -93,10 +102,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-13.apk`, version `0.1.13-dev`, code 13, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `13116b727308bdf9d7e6fd6aa4e155ab4d552befd5b8875c71f72cb6923c06d0`.
+- Latest verified APK is `dist/my-tracker-dev-14.apk`, version `0.1.14-dev`, code 14, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `e01ce70338b68f309cb7d4e3d7d95bc1df83b7bf4eadae7a14771cc9c7a5b868`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 13 adds Insights and a personal calendar. Only uploaded purchases can be restored after signing out. Calendar sync, reminders and sharing remain pending.
+- Build 14 syncs personal purchases and activities. Only uploaded records can be restored after sign-out. Shared calendars and reminders remain pending.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -120,7 +129,7 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 13 on the Redmi 10C](insights-calendar.md#redmi-10c-checks). Next is F18, activity synchronization. Preserve queued offline creates, edits, status changes and deletes. Use idempotent operations, ordered pulls and revision checks. Keep reminder settings separate. F19 follows with day and week views.
+Review [build 14 on the Redmi 10C](activity-sync-agenda.md#redmi-10c-checks). F20 adds the month and year calendar and upcoming Home activities. F21 adds device-local reminders. Use build number 15 or higher.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 

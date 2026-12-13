@@ -55,8 +55,28 @@ internal data class ActivityOperation(
     val operationId: String, val activityId: String, val payload: String,
 )
 
+@Entity(tableName = "activity_cursors", foreignKeys = [ForeignKey(entity = LocalCollection::class,
+    parentColumns = ["id"], childColumns = ["calendarId"], onDelete = ForeignKey.CASCADE)])
+internal data class ActivityCursor(@PrimaryKey val calendarId: String, val position: Long)
+
+@Entity(tableName = "activity_conflicts", foreignKeys = [ForeignKey(entity = ActivityRow::class,
+    parentColumns = ["id"], childColumns = ["activityId"], onDelete = ForeignKey.CASCADE)])
+internal data class ActivityConflictRow(@PrimaryKey val activityId: String, val revision: Long, val snapshot: String)
+
 @Dao
 internal interface ActivityDao {
+    @Query("SELECT position FROM activity_cursors WHERE calendarId=:id") suspend fun position(id: String): Long?
+    @Upsert suspend fun advance(row: ActivityCursor)
+    @Query("SELECT * FROM activity_conflicts") suspend fun conflicts(): List<ActivityConflictRow>
+    @Query("SELECT * FROM activity_conflicts WHERE activityId=:id") suspend fun conflict(id: String): ActivityConflictRow?
+    @Upsert suspend fun review(row: ActivityConflictRow)
+    @Query("DELETE FROM activity_conflicts WHERE activityId=:id") suspend fun reviewed(id: String)
+    @Query("SELECT * FROM activity_outbox WHERE activityId NOT IN (SELECT activityId FROM activity_conflicts) ORDER BY sequence LIMIT 1")
+    suspend fun head(): ActivityOperation?
+    @Query("DELETE FROM activity_outbox WHERE operationId=:id") suspend fun remove(id: String): Int
+    @Query("UPDATE activity_outbox SET payload=:payload WHERE operationId=:id") suspend fun rebase(id: String, payload: String): Int
+    @Query("SELECT (SELECT count(*) FROM activities) + (SELECT count(*) FROM activity_outbox) + (SELECT count(*) FROM activity_conflicts)")
+    fun changes(): kotlinx.coroutines.flow.Flow<Int>
     @Query("SELECT * FROM activities WHERE calendarId = :calendar AND deletedAt IS NULL")
     suspend fun list(calendar: String): List<ActivityRow>
     @Query("SELECT * FROM activities WHERE id = :id") suspend fun find(id: String): ActivityRow?
@@ -73,12 +93,13 @@ internal suspend fun TrackerDatabase.writeActivity(owner: String, event: Activit
         val calendar = checkNotNull(records().collection(event.calendarId))
         require(calendar.kind == "calendar" && calendar.ownerId == owner)
         val dao = activities()
+        val old = dao.find(event.id)
         val payload = buildJsonObject {
             put("version", 1)
             put("action", if (delete) "delete_activity" else "upsert_activity")
             put("calendar_id", event.calendarId)
             put("id", event.id)
-            put("expected_revision", event.serverRevision)
+            put("expected_revision", old?.serverRevision)
             put("local_base", event.localRevision)
             if (!delete) {
                 put("title", event.title)
@@ -96,11 +117,11 @@ internal suspend fun TrackerDatabase.writeActivity(owner: String, event: Activit
             check(previous.payload == payload)
             return@withTransaction
         }
-        val old = dao.find(event.id)
+        check(dao.conflict(event.id) == null)
         check(event.deletedAt == null && old?.deletedAt == null && (!delete || old != null))
         check(old == null || old.calendarId == event.calendarId)
-        check((old?.localRevision ?: 0L) == event.localRevision && old?.serverRevision == event.serverRevision)
+        check((old?.localRevision ?: 0L) == event.localRevision && (old != null || event.serverRevision == null))
         val next = if (delete) checkNotNull(old).copy(deletedAt = System.currentTimeMillis()) else event
-        dao.put(next.copy(localRevision = Math.addExact(event.localRevision, 1L)))
+        dao.put(next.copy(serverRevision = old?.serverRevision, localRevision = Math.addExact(event.localRevision, 1L)))
         dao.enqueue(ActivityOperation(operationId = operation, activityId = event.id, payload = payload))
     }

@@ -22,11 +22,14 @@ for (const endpoint of [
   '/rest/v1/collections?select=id',
   '/rest/v1/memberships?select=collection_id',
   '/rest/v1/rpc/initialize_personal_collections',
+  '/rest/v1/rpc/apply_activity',
+  '/rest/v1/rpc/pull_activities',
   '/rest/v1/rpc/apply_expense',
   '/rest/v1/rpc/pull_expenses',
 ]) {
   const rpc = endpoint.includes('/rpc/');
-  const params = endpoint.endsWith('/apply_expense') ? { p_operation: null, p_change: {} }
+  const params = endpoint.endsWith('/pull_activities') ? { p_calendar: null, p_after: 0, p_limit: 1 }
+    : endpoint.endsWith('/apply_expense') || endpoint.endsWith('/apply_activity') ? { p_operation: null, p_change: {} }
     : endpoint.endsWith('/pull_expenses') ? { p_book: null, p_after: 0, p_limit: 1 } : {};
   const response = await fetch(url + endpoint, {
     method: rpc ? 'POST' : 'GET',

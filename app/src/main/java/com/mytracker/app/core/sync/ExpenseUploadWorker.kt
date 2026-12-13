@@ -51,6 +51,7 @@ internal class UploadRuntime private constructor(context: Context) {
 
     suspend fun upload(account: String, attempt: Int): UploadPhase = sending.withLock {
         fun authorized() = auth.canUpload(account)
+        var calendarPhase: UploadPhase? = null
         val outcome = try {
             auth.restore()
             withTimeoutOrNull(15_000) { auth.session.first { !it.loading } }
@@ -61,12 +62,16 @@ internal class UploadRuntime private constructor(context: Context) {
                 if (!authorized() || storage.state.value.accountId != account) UploadPhase.AUTH else {
                     status.value = UploadState(account, UploadPhase.UPLOADING)
                     val local = storage.repository(account)
-                    if (local.collections().none { it.kind == "expense_book" }) {
+                    val cached = local.collections().map { it.kind }
+                    if ("expense_book" !in cached || "calendar" !in cached) {
                         val collections = auth.initializeCollections(account)
                         check(authorized())
                         local.cacheCollections(collections)
                     }
-                    synchronize(account, local, auth, auth, attempt, ::authorized)
+                    val expenses = synchronize(account, local, auth, auth, attempt, ::authorized)
+                    calendarPhase = syncActivities(account, local, UploadRemote(auth::applyActivity),
+                        DownloadRemote(auth::pullActivities), attempt, ::authorized)
+                    expenses
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -74,11 +79,13 @@ internal class UploadRuntime private constructor(context: Context) {
         } catch (_: Exception) {
             if (attempt + 1 < MAX_ATTEMPTS) UploadPhase.RETRYING else UploadPhase.PAUSED
         }
+        val events = calendarPhase ?: outcome
+        val result = workerResult(outcome, events)
         if (auth.session.value.userId == account) {
-            status.value = UploadState(account, outcome)
-            if (outcome == UploadPhase.MORE) enqueue(account)
+            status.value = UploadState(account, outcome, events)
+            if (result == UploadPhase.MORE) enqueue(account)
         }
-        outcome
+        result
     }
 
     companion object {

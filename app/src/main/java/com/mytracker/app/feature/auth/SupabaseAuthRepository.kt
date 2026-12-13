@@ -103,6 +103,22 @@ class SupabaseAuthRepository(
         return Json.parseToJsonElement(response).jsonArray
     }
 
+    internal suspend fun applyActivity(account: String, operation: String, payload: JsonObject): JsonObject {
+        check(canUpload(account))
+        val args = buildJsonObject { put("p_operation", operation); put("p_change", payload) }
+        val result = checkNotNull(client).postgrest.rpc("apply_activity", args).data
+        check(canUpload(account))
+        return Json.parseToJsonElement(result).jsonObject
+    }
+
+    internal suspend fun pullActivities(account: String, calendar: String, after: Long, limit: Int): JsonArray {
+        check(canUpload(account))
+        val args = buildJsonObject { put("p_calendar", calendar); put("p_after", after); put("p_limit", limit) }
+        val result = checkNotNull(client).postgrest.rpc("pull_activities", args).data
+        check(canUpload(account))
+        return Json.parseToJsonElement(result).jsonArray
+    }
+
     private fun observeSession() {
         if (observer != null) return
         observer = scope.launch {

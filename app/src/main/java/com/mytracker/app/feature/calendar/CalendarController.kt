@@ -5,6 +5,9 @@ import com.mytracker.app.feature.expenses.PersonalCollectionSource
 import java.time.*
 import java.util.UUID
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -45,6 +48,8 @@ data class EventDraft(
 }
 
 interface CalendarSource {
+    fun changes(calendarId: String): Flow<CalendarSnapshot> = emptyFlow()
+    suspend fun resolve(pair: ActivityConflict, choice: Resolution): Boolean = false
     suspend fun calendar(): LocalCollection
     suspend fun list(calendarId: String): List<ActivityRow>
     suspend fun write(event: ActivityRow, operationId: String, delete: Boolean)
@@ -52,6 +57,7 @@ interface CalendarSource {
 
 class LocalCalendarSource(
     private val account: String, private val remote: PersonalCollectionSource,
+    private val enqueue: () -> Unit,
     repository: () -> AccountStorage.AccountRepository,
 ) : CalendarSource {
     private val local by lazy(repository)
@@ -62,14 +68,22 @@ class LocalCalendarSource(
         return checkNotNull(cached())
     }
     override suspend fun list(calendarId: String) = local.calendarEvents(calendarId)
-    override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) =
+    override fun changes(calendarId: String) = local.activityChanges().map { local.calendarSnapshot(calendarId) }
+    override suspend fun resolve(pair: ActivityConflict, choice: Resolution) =
+        local.resolveActivity(pair, choice).also { if (it) enqueue() }
+    override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) {
         local.saveActivity(event, operationId, delete)
+        enqueue()
+    }
 }
 
 data class CalendarState(
     val calendar: LocalCollection? = null, val events: List<ActivityRow> = emptyList(),
     val draft: EventDraft? = null, val selected: String? = null,
     val busy: Boolean = false, val error: String? = null,
+    val pending: Set<String> = emptySet(), val conflicts: List<ActivityConflict> = emptyList(),
+    val day: LocalDate = LocalDate.now(agendaZone), val weekly: Boolean = false,
+    val filter: AgendaFilter = AgendaFilter(),
 )
 
 class CalendarController(private val scope: CoroutineScope) {
@@ -77,25 +91,53 @@ class CalendarController(private val scope: CoroutineScope) {
     val state = mutable.asStateFlow()
     private var source: CalendarSource? = null
     private var task: Job? = null
+    private var observer: Job? = null
     private var generation = 0
 
     fun bind(next: CalendarSource?) {
         generation++
+        observer?.cancel()
         task?.cancel()
         source = next
         mutable.value = CalendarState()
     }
 
     fun open() {
-        if (state.value.calendar != null) return
+        if (state.value.calendar != null && observer?.isActive == true) return
         runTask("Connect to set up your calendar, then retry.") { bound ->
             val calendar = bound.calendar()
-            CalendarState(calendar, sorted(bound.list(calendar.id)))
+            state.value.copy(calendar = calendar, events = bound.list(calendar.id), busy = false)
         }
     }
 
-    private fun sorted(rows: List<ActivityRow>) = rows.sortedWith(compareBy<ActivityRow> { it.date() }
-        .thenBy { it.startMillis }.thenBy { it.title }.thenBy { it.id })
+    private fun watch(bound: CalendarSource, calendar: String, epoch: Int) {
+        observer?.cancel()
+        observer = scope.launch {
+            try {
+                bound.changes(calendar).collect { snapshot ->
+                    if (epoch == generation) mutable.update { current ->
+                        current.copy(events = snapshot.events, conflicts = snapshot.conflicts, pending = snapshot.pending,
+                            selected = current.selected?.takeIf { id -> snapshot.events.any { it.id == id } })
+                    }
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                if (epoch == generation) mutable.update { it.copy(error = "Couldn’t refresh calendar. Try again.") }
+            }
+        }
+    }
+
+    fun navigate(day: LocalDate, weekly: Boolean = state.value.weekly) {
+        if (day.year in 1..9999) mutable.update { it.copy(day = day, weekly = weekly) }
+    }
+    fun filter(value: AgendaFilter) = mutable.update { it.copy(filter = value) }
+    fun resolve(pair: ActivityConflict, choice: Resolution) {
+        runTask("This activity changed. Review the latest versions.") { bound ->
+            check(bound.resolve(pair, choice))
+            state.value.copy(busy = false, selected = null)
+        }
+    }
 
     private fun runTask(message: String, work: suspend (CalendarSource) -> CalendarState) {
         val bound = source ?: return
@@ -105,7 +147,10 @@ class CalendarController(private val scope: CoroutineScope) {
         task = scope.launch {
             try {
                 val result = work(bound)
-                if (generation == epoch) mutable.value = result
+                if (generation == epoch) {
+                    mutable.value = result
+                    result.calendar?.let { watch(bound, it.id, epoch) }
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -123,7 +168,7 @@ class CalendarController(private val scope: CoroutineScope) {
         val calendar = current.calendar ?: return
         if (current.busy || current.draft != null) return
         val original = current.events.firstOrNull { it.id == current.selected }
-        mutable.update { it.copy(draft = EventDraft(calendar.id, original), error = null) }
+        mutable.update { it.copy(draft = EventDraft(calendar.id, original, date = original?.date() ?: current.day), error = null) }
     }
 
     fun change(update: (EventDraft) -> EventDraft) {
@@ -140,6 +185,11 @@ class CalendarController(private val scope: CoroutineScope) {
         persist(row, draft.operation, false)
     }
 
+    fun saveCopy() {
+        change { it.copy(id = newId(), original = null) }
+        save()
+    }
+
     fun delete() {
         val current = state.value
         val row = current.events.firstOrNull { it.id == current.selected } ?: return
@@ -150,8 +200,9 @@ class CalendarController(private val scope: CoroutineScope) {
         val current = state.value
         runTask("Couldn’t save the change. Try again.") { bound ->
             bound.write(row, operation, delete)
-            val rest = current.events.filterNot { it.id == row.id }
-            CalendarState(current.calendar, if (delete) rest else sorted(rest + row.copy(localRevision = row.localRevision + 1)),
+            val rest = state.value.events.filterNot { it.id == row.id }
+            state.value.copy(events = if (delete) rest else rest + row.copy(localRevision = row.localRevision + 1),
+                day = if (delete) current.day else row.agendaDate(), draft = null, busy = false,
                 selected = row.id.takeUnless { delete })
         }
     }

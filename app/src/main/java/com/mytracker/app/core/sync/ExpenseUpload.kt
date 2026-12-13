@@ -22,7 +22,8 @@ enum class UploadPhase {
     IDLE, QUEUED, UPLOADING, RETRYING, PAUSED, AUTH, INVALID, CONFLICT, FINISHED, MORE
 }
 
-data class UploadState(val account: String? = null, val phase: UploadPhase = UploadPhase.IDLE) {
+data class UploadState(val account: String? = null, val phase: UploadPhase = UploadPhase.IDLE,
+    val activityPhase: UploadPhase = phase) {
     fun label(pending: Int): String = when {
         phase == UploadPhase.AUTH -> "Sign in again to sync"
         phase == UploadPhase.CONFLICT -> "Review changes in Expenses"

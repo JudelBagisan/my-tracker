@@ -158,6 +158,11 @@
 - Calendar dates float for all-day entries. Timed events store instants and the selected time zone. A new ambiguous or skipped daylight-saving time requires correction.
 - Room v5 keeps activity operations separate from the expense worker. They count towards sign-out data loss. The hosted schema initially grants owner reads only. F18 adds sync. See [behavior and checks](insights-calendar.md).
 
+## F18 and F19 · December 13, 2026
+
+- Reuse the account-bound worker and authenticated Supabase client. Each record type keeps its own pending operations, cursor, conflicts and visible status. A cloud deletion is permanent for that ID. Choosing to retain an offline edit creates a new activity.
+- Use Monday weeks and Manila display time. Preserve floating dates and event zones. Stack overlaps with explicit labels and omit empty hourly groups. See [Calendar sync and agenda](activity-sync-agenda.md).
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

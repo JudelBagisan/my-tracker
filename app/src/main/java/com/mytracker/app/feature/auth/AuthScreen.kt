@@ -92,7 +92,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
         AlertDialog(
             onDismissRequest = viewModel::cancelSignOut,
             title = { Text("Unsynced changes on this phone") },
-            text = { Text("${state.logoutPendingCount} pending changes. Signing out deletes local activities and unsynced purchases. Only synced purchases can be restored.") },
+            text = { Text("${state.logoutPendingCount} pending changes. Signing out discards unsynced purchases and activities. Only synced records can be restored.") },
             confirmButton = { TextButton(onClick = viewModel::discardPendingAndSignOut, enabled = !state.busy) { Text("Discard and sign out") } },
             dismissButton = { TextButton(onClick = viewModel::cancelSignOut, enabled = !state.busy) { Text("Stay signed in") } },
         )

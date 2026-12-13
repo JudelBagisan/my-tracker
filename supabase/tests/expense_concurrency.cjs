@@ -18,6 +18,8 @@ async function main() {
       await admin.query(fs.readFileSync('supabase/migrations/'+name,'utf8'))
     await admin.query(fs.readFileSync('supabase/tests/activity_storage.sql','utf8'))
     console.log('PASS activity model and isolation')
+    await admin.query(fs.readFileSync('supabase/tests/activity_sync.sql','utf8'))
+    console.log('PASS activity history, replay and isolation')
     const user = randomUUID()
     await admin.query('insert into auth.users(id) values ($1)',[user])
     for (const client of [a,b]) {
@@ -50,6 +52,33 @@ async function main() {
     assert.equal(retries[0].cursor,4)
     assert.deepEqual(retries[0],retries[1])
     assert.deepEqual(await page(4),[])
+    const { id: calendar } = (await a.query("select id from public.collections where kind='calendar'")).rows[0]
+    const event = { id: randomUUID(), calendar_id: calendar, version: 1, action: 'upsert_activity',
+      expected_revision: null, title: 'Visit', activity_date: '2026-12-31', starts_at: null, ends_at: null,
+      timezone: null, status: 'SCHEDULED', notes: '', location: '' }
+    const save = async (client, body, key = randomUUID()) =>
+      (await client.query('select public.apply_activity($1,$2) as ack', [key, body])).rows[0].ack
+    const history = async (client, after = 0) =>
+      (await client.query('select public.pull_activities($1,$2,10) as page', [calendar, after])).rows[0].page
+    const key = randomUUID()
+    const created = await Promise.all([save(a, event, key), save(b, event, key)])
+    assert.equal(created[0].revision, 1)
+    assert.deepEqual(created[0], created[1])
+    const changed = { ...event, expected_revision: 1, title: 'Revised' }
+    const race = await Promise.all([save(a, changed), save(b, { ...changed, title: 'Other' })])
+    assert.deepEqual(race.map(r => r.status).sort(), ['applied', 'conflict'])
+    assert.equal((await history(a)).length, 2)
+    await a.query('begin')
+    const canceled = await save(a, { ...changed, expected_revision: 2, status: 'CANCELED' })
+    assert.equal(canceled.cursor, 3)
+    assert.deepEqual(await history(b, 2), [])
+    await a.query('commit')
+    assert.equal((await history(b, 2))[0].activity.status, 'CANCELED')
+    const removed = await save(b, { ...event, action: 'delete_activity', expected_revision: 3 })
+    assert.equal(removed.cursor, 4)
+    assert.ok((await history(a, 3))[0].activity.deleted_at)
+    assert.deepEqual(await history(a), await history(b))
+    console.log('PASS concurrent calendar writes, lost receipt, cancellation and removal')
     console.log('Passed concurrent commit ordering, cursor visibility, stale writes and duplicate requests.')
   } finally { await Promise.allSettled([a.end(),b.end(),admin.end()]) }
 }

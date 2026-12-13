@@ -1,5 +1,7 @@
 # Insights and personal activities
 
+For the current calendar, see [build 14 sync and agendas](activity-sync-agenda.md). The instructions below describe build 13.
+
 Build 13 implements F16 and F17. Install it over your existing development app. **Stay signed in to keep activities.** They are stored on this phone until activity synchronization is added in F18. Clearing app data, uninstalling or confirming “Discard and sign out” removes them.
 
 ## Insights
