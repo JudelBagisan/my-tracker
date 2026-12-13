@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mytracker.app.core.designsystem.MyTrackerTheme
 import com.mytracker.app.core.database.AccountStorage
 import com.mytracker.app.core.notifications.reminderTarget
+import com.mytracker.app.core.notifications.recoverReminders
 import com.mytracker.app.feature.auth.AuthViewModel
 import com.mytracker.app.feature.auth.AuthenticatedApp
 import com.mytracker.app.core.sync.UploadRuntime
@@ -59,6 +60,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) consumeLink(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Also covers returns from notification settings, precision revocation and force-stop.
+        recoverReminders(applicationContext)
     }
 
     override fun onStart() {

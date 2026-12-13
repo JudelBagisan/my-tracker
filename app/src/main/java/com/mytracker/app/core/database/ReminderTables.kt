@@ -12,7 +12,7 @@ data class ReminderSpec(val minutes: Int = 0, val at: LocalTime = LocalTime.of(9
     }
 }
 
-enum class Timing { EXACT, APPROXIMATE, BLOCKED }
+enum class Timing { EXACT, APPROXIMATE, BLOCKED, PAUSED, EXPIRED }
 
 @Entity(tableName = "local_reminders", foreignKeys = [ForeignKey(entity = ActivityRow::class,
     parentColumns = ["id"], childColumns = ["activityId"], onDelete = ForeignKey.CASCADE)])
@@ -38,8 +38,12 @@ internal suspend fun TrackerDatabase.deliver(id: String, due: Long, now: Long, n
     withTransaction {
         val saved = reminders().get(id) ?: return@withTransaction
         val event = activities().find(id) ?: return@withTransaction
-        if (saved.delivered || saved.due != due || now < due || saved.timing == Timing.BLOCKED ||
-            !saved.validFor(event)) return@withTransaction
+        if (saved.delivered || saved.due != due || now < due || saved.timing !in setOf(Timing.EXACT, Timing.APPROXIMATE) ||
+            !saved.validFor(event) || activities().conflict(id) != null) return@withTransaction
+        if (event.endMillis != null && now >= event.endMillis) {
+            reminders().put(saved.copy(timing = Timing.EXPIRED))
+            return@withTransaction
+        }
         if (notify(event)) reminders().put(saved.copy(delivered = true))
         else reminders().put(saved.copy(timing = Timing.BLOCKED))
     }

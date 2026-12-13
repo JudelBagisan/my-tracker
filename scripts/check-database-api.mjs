@@ -16,7 +16,18 @@ if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url ?? '') || !key?.startsWith(
   throw new Error('Configure a hosted Supabase URL and publishable key. Do not use privileged keys.');
 }
 
+const membershipChecks = {
+  '/rest/v1/rpc/create_invitation': { p_collection: null, p_role: null, p_days: 7 },
+  '/rest/v1/rpc/accept_invitation': { p_token: null },
+  '/rest/v1/rpc/revoke_invitation': { p_collection: null, p_invitation: null },
+  '/rest/v1/rpc/list_invitations': { p_collection: null },
+  '/rest/v1/rpc/list_members': { p_collection: null },
+  '/rest/v1/rpc/set_member_role': { p_collection: null, p_user: null, p_role: null },
+  '/rest/v1/rpc/remove_member': { p_collection: null, p_user: null },
+};
+
 for (const endpoint of [
+  ...Object.keys(membershipChecks),
   '/rest/v1/profiles?select=id',
   '/rest/v1/activities?select=id',
   '/rest/v1/collections?select=id',
@@ -30,7 +41,7 @@ for (const endpoint of [
   const rpc = endpoint.includes('/rpc/');
   const params = endpoint.endsWith('/pull_activities') ? { p_calendar: null, p_after: 0, p_limit: 1 }
     : endpoint.endsWith('/apply_expense') || endpoint.endsWith('/apply_activity') ? { p_operation: null, p_change: {} }
-    : endpoint.endsWith('/pull_expenses') ? { p_book: null, p_after: 0, p_limit: 1 } : {};
+    : endpoint.endsWith('/pull_expenses') ? { p_book: null, p_after: 0, p_limit: 1 } : membershipChecks[endpoint] ?? {};
   const response = await fetch(url + endpoint, {
     method: rpc ? 'POST' : 'GET',
     headers: { apikey: key, 'Content-Type': 'application/json' },

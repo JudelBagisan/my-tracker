@@ -164,3 +164,7 @@ Pending on the Redmi 10C. Follow the [Calendar sync and agenda checklist](activi
 ## F20 and F21 — build 15
 
 Pending on the Redmi 10C. Use the [month, year, Home and reminder checklist](calendar-reminders.md#redmi-10c-checks). Record notification and alarm permission states, actual delivery times and tap results. F22 covers recovery.
+
+## F22 and F23 — build 16
+
+Pending on the Redmi 10C. Use the [recovery checklist](reminder-recovery-membership.md#redmi-10c-checks) for restart, permission changes, repeat launches and synced edits. F23 has server tests only. Sharing controls arrive in F25.

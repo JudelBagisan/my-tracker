@@ -57,9 +57,14 @@ internal class ActivityAlarms(private val context: Context) {
 
     private fun tag(target: ReminderTarget) = "${target.accountKey}/${target.activityId}"
 
-    fun cancel(target: ReminderTarget) {
-        val pending = PendingIntent.getBroadcast(context, 0, alarmIntent(target, 0),
+    private fun existing(target: ReminderTarget): PendingIntent? =
+        PendingIntent.getBroadcast(context, 0, alarmIntent(target, 0),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+
+    fun awaiting(target: ReminderTarget) = existing(target) != null
+
+    fun cancel(target: ReminderTarget) {
+        val pending = existing(target)
         if (pending != null) {
             alarms.cancel(pending)
             pending.cancel()

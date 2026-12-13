@@ -175,3 +175,9 @@
 - [Compose December 2025 stable BOM](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)
 - [Activity releases](https://developer.android.com/jetpack/androidx/releases/activity)
 - [Gradle distribution checksums](https://gradle.org/release-checksums/)
+
+## F22 and F23 · December 13, 2026
+
+- Restore reminders from local preferences under the same account lock used for delivery and session changes. Only explicitly enabled activities can schedule an alarm. Pause alerts during unresolved sync conflicts and skip missed triggers.
+- Use single-use bearer codes with a seven-day default. Store only the hash and lock the collection before membership changes. Keep audit attribution private. Collaborators gain record permissions in F24.
+- See [recovery and invitation behavior](reminder-recovery-membership.md).

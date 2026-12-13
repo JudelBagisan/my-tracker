@@ -57,6 +57,46 @@ class ActivitySyncTest {
     private suspend fun sync(repo: AccountStorage.AccountRepository) =
         syncActivities(owner, repo, writer, reader, 0, { true }, pageSize = 2)
 
+    @Test fun syncedReminders() = scenario { store ->
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val manager = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        val repo = store.repository(owner)
+        val plan = EventDraft(cal, title = "Plan", date = java.time.LocalDate.of(2040, 1, 1), allDay = true)
+        val spec = ReminderSpec(15)
+        repo.saveWithReminder(plan.record(), id(), false, spec)
+        val body = Json.parseToJsonElement(repo.activityHead()!!.payload).jsonObject
+        sync(repo)
+        suspend fun remote(rev: Int, date: String, status: String = "SCHEDULED", delete: Boolean = false) {
+            val edit = JsonObject(body + mapOf("expected_revision" to JsonPrimitive(rev),
+                "activity_date" to JsonPrimitive(date), "status" to JsonPrimitive(status),
+                "action" to JsonPrimitive(if (delete) "delete_activity" else "upsert_activity")))
+            assertEquals("applied", writer.apply(owner, id(), edit)["status"]?.jsonPrimitive?.content)
+            sync(repo)
+        }
+        suspend fun preference() = repo.calendarSnapshot(cal).reminders[plan.id]
+        remote(1, "2040-01-02")
+        assertEquals(spec.trigger(plan.move(plan.date.plusDays(1)).record()), preference()?.due)
+        assertEquals(1, manager.scheduledAlarms.size)
+        val first = repo.calendarEvents(cal).single()
+        repo.saveWithReminder(first.copy(title = "Local"), id(), false, spec)
+        remote(2, "2040-01-03")
+        assertEquals(Timing.PAUSED, preference()?.timing)
+        assertTrue(manager.scheduledAlarms.isEmpty())
+        assertTrue(repo.resolveActivity(repo.calendarSnapshot(cal).conflicts.single(), Resolution.CLOUD))
+        assertEquals(1, manager.scheduledAlarms.size)
+        remote(3, "2040-01-03", "CANCELED")
+        assertNull(preference())
+        assertTrue(manager.scheduledAlarms.isEmpty())
+        remote(4, "2040-01-04")
+        assertNull(preference())
+        repo.saveWithReminder(repo.calendarEvents(cal).single(), id(), false, spec)
+        assertEquals(1, manager.scheduledAlarms.size)
+        remote(5, "2040-01-04", delete = true)
+        assertNull(preference())
+        assertTrue(manager.scheduledAlarms.isEmpty())
+    }
+
     @Test fun lostAckAndReplay() = scenario { store ->
         val repo = store.repository(owner)
         repo.saveActivity(row, id())

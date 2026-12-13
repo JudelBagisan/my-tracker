@@ -112,14 +112,6 @@ class ReminderTest {
         try {
             store.switchAccount(owner)
             store.close()
-            store.switchAccount(id())
-            store.deliverReminder(target, due)
-            assertTrue(shadowOf(notifications).allNotifications.isEmpty())
-            store.close()
-            store.deliverReminder(target, due)
-            assertTrue(shadowOf(notifications).allNotifications.isEmpty())
-            store.switchAccount(owner)
-            store.close()
             store.deliverReminder(target, due)
             val alert = shadowOf(notifications).allNotifications.single()
             assertEquals(target, shadowOf(alert.contentIntent).savedIntent.reminderTarget())
@@ -127,6 +119,66 @@ class ReminderTest {
             store.deliverReminder(target, due)
             assertTrue(shadowOf(notifications).allNotifications.isEmpty())
         } finally { store.close(); scope.cancel() }
+    }
+
+    @Test fun restoreAndSwitch() = runBlocking {
+        allow()
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val store = AccountStorage(app, scope)
+        try {
+            store.switchAccount(owner)
+            val local = store.repository(owner)
+            local.cacheCollections(listOf(cal))
+            local.saveWithReminder(event, id(), false, ReminderSpec(15))
+            local.saveActivity(event.copy(id = id(), title = "No reminder"), id())
+            store.close()
+            alarms.cancel(target) // Simulate the OS losing all pending alarms.
+            assertTrue(shadowOf(manager).scheduledAlarms.isEmpty())
+            store.restoreReminders()
+            store.restoreReminders()
+            assertEquals(1, shadowOf(manager).scheduledAlarms.size)
+            assertTrue(alarms.awaiting(target))
+            shadowOf(notifications).setNotificationsEnabled(false)
+            store.restoreReminders()
+            assertTrue(shadowOf(manager).scheduledAlarms.isEmpty())
+            store.switchAccount(owner)
+            val current = store.repository(owner)
+            suspend fun timing() = current.calendarSnapshot(cal.id).reminders.values.single().timing
+            assertEquals(Timing.BLOCKED, timing())
+            allow()
+            ShadowAlarmManager.setCanScheduleExactAlarms(false)
+            store.restoreReminders()
+            assertEquals(Timing.APPROXIMATE, timing())
+            ShadowAlarmManager.setCanScheduleExactAlarms(true)
+            store.restoreReminders()
+            assertEquals(Timing.EXACT, timing())
+            assertEquals(1, shadowOf(manager).scheduledAlarms.size)
+            store.close()
+            store.switchAccount(id())
+            store.restoreReminders()
+            assertTrue(shadowOf(manager).scheduledAlarms.isEmpty())
+            store.switchAccount(owner)
+            assertTrue(store.repository(owner).calendarSnapshot(cal.id).reminders.isEmpty())
+        } finally { store.close(); scope.cancel() }
+    }
+
+    @Test fun noMissedReplay() = runBlocking {
+        allow()
+        val db = Room.inMemoryDatabaseBuilder(app, TrackerDatabase::class.java).build()
+        try {
+            val due = event.startMillis!!
+            db.records().putCollection(cal)
+            db.activities().put(event)
+            db.reminders().put(ReminderRow(event.id, 0, 540, due, Timing.EXACT))
+            db.reconcile(target.accountKey, alarms, now = due + 1)
+            assertEquals(Timing.EXPIRED, db.reminders().get(event.id)?.timing)
+            db.reconcile(target.accountKey, alarms, now = due - 1000)
+            assertTrue(shadowOf(manager).scheduledAlarms.isEmpty())
+            db.reminders().put(ReminderRow(event.id, 0, 540, due, Timing.EXACT, delivered = true))
+            db.reconcile(target.accountKey, alarms, now = due - 1000)
+            assertTrue(shadowOf(manager).scheduledAlarms.isEmpty())
+        } finally { db.close() }
     }
 
     @Test fun verifiedOnce() = runBlocking {

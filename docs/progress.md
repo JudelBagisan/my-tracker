@@ -2,7 +2,14 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F20 month and year views and F21 local reminders implemented.** Physical checks after F03 remain unconfirmed. See [Calendar and reminder usage and phone checks](calendar-reminders.md).
+**F22 reminder recovery implemented and F23 membership APIs deployed.** Physical checks after F03 remain unconfirmed. See [recovery and invitation notes](reminder-recovery-membership.md).
+
+## F22 and F23 · Build 16
+
+- Used the local Kotlin Patterns, Coroutines/Flow, Supabase and Supabase Postgres Best Practices skills. Device-local recovery checks saved alerts after restart, app replacement, clock or zone changes, exact alarm grants and resume. Sync checks affected activity IDs. Conflicts pause alerts and cancellation clears them. Room remains at v7.
+- **107 Android tests passed** with zero failures, errors or skips. Lint found zero errors and 36 warnings. Checked the signed APK manifest and checksum. Host tests exercised lost alarms, cold account changes, permissions, repeated recovery, clock rollback and remote edits. Build log in `.tools/recovery-membership.log`. No physical device was connected.
+- Applied `20261213055150_membership_invitations.sql` to the development project. Normalized local and hosted migration MD5 matched at `2d481965d4384384b1b8572492aeaabe`. Rollback tests passed locally and on Supabase. Two concurrent local sessions redeemed a code with exactly one success and one acceptance audit row. All 16 anonymous HTTP checks returned 401. No real invitations were sent.
+- Existing advisor findings for disabled leaked-password protection and a private table with no client policy remain. The performance advisor flagged three unused indexes. No new security finding. F23 leaves record access owner-only.
 
 ## F20 and F21 · Build 15
 
@@ -111,10 +118,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-15.apk`, version `0.1.15-dev`, code 15, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `a65ed7f71c0fdcc1f101f60cebb9e30fd70141bb6fc1783589a3388a3ce7d281`.
+- Latest verified APK is `dist/my-tracker-dev-16.apk`, version `0.1.16-dev`, code 16, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `5cea8b143cd93404bf35c8f8eb36d69a8aa3f63adfb4d2ba40f6e2bc8cdd6173`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 15 adds monthly and annual calendar views and local-only alerts. Synced records can be restored on sign-in. Reminders are cleared on logout.
+- Build 16 restores local alerts after system and schedule changes. Synced records can be restored on sign-in. Reminders are cleared on logout.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -138,11 +145,11 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 15 on the Redmi 10C](calendar-reminders.md#redmi-10c-checks). F22 covers reminder reconciliation and recovery. F23 is the invitation and membership server workflow. Use build number 16 or higher.
+Review [build 16 on the Redmi 10C](reminder-recovery-membership.md#redmi-10c-checks). Next are F24 collaborative authorization and F25 shared screens. Update the F23 owner-only read assertion as part of the F24 role tests.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **13 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **17 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

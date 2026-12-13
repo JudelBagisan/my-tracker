@@ -20,6 +20,8 @@ async function main() {
     console.log('PASS activity model and isolation')
     await admin.query(fs.readFileSync('supabase/tests/activity_sync.sql','utf8'))
     console.log('PASS activity history, replay and isolation')
+    await admin.query(fs.readFileSync('supabase/tests/membership_invitations.sql','utf8'))
+    console.log('PASS invitation lifecycle, isolation and audit')
     const user = randomUUID()
     await admin.query('insert into auth.users(id) values ($1)',[user])
     for (const client of [a,b]) {
@@ -79,6 +81,22 @@ async function main() {
     assert.ok((await history(a, 3))[0].activity.deleted_at)
     assert.deepEqual(await history(a), await history(b))
     console.log('PASS concurrent calendar writes, lost receipt, cancellation and removal')
+    const { invite } = (await a.query("select public.create_invitation($1,'editor') as invite", [book])).rows[0]
+    const actors = [randomUUID(), randomUUID()]
+    await admin.query('insert into auth.users(id) values ($1),($2)', actors)
+    for (const [i, client] of [a,b].entries()) {
+      await client.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({sub:actors[i]})])
+    }
+    const results = await Promise.allSettled([a,b].map(client =>
+      client.query('select public.accept_invitation($1)', [invite.token])))
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+    assert.equal(results.find(r => r.status === 'rejected').reason.code, '22023')
+    const winner = actors[results.findIndex(r => r.status === 'fulfilled')]
+    assert.deepEqual((await admin.query("select user_id from public.memberships where collection_id=$1 and role<>'owner'", [book])).rows,
+      [{user_id:winner}])
+    assert.deepEqual((await admin.query("select actor_id from app_private.membership_audit where invitation_id=$1 and action='accepted'", [invite.id])).rows,
+      [{actor_id:winner}])
+    console.log('PASS concurrent acceptance admits exactly one member')
     console.log('Passed concurrent commit ordering, cursor visibility, stale writes and duplicate requests.')
   } finally { await Promise.allSettled([a.end(),b.end(),admin.end()]) }
 }

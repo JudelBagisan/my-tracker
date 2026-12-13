@@ -1,6 +1,6 @@
-# Calendar and reminders · Build 15
+# Calendar and reminders · Build 16
 
-Install the signed APK over build 14. Keep app data intact. Your activities continue to sync with your personal account. Reminders belong to the current installation and account. They start off on other devices.
+Install the signed APK over build 15. Keep app data intact. Your activities continue to sync with your personal account. Reminders belong to the current installation and account. They start off on other devices.
 
 ## Calendar
 
@@ -17,7 +17,7 @@ Install the signed APK over build 14. Keep app data intact. Your activities cont
 
 The Android [notification permission guide](https://developer.android.com/develop/ui/compose/notifications/notification-permission) covers notification access. The [alarm scheduling guide](https://developer.android.com/develop/background-work/services/alarms) explains exact-alarm access and delays with inexact scheduling.
 
-Local saves replace or cancel the event alarm. A delivery checks the saved time, activity status and previous delivery before posting. Changing a reminder alone does not enqueue an activity edit. Signing out removes local reminders. A later sign-in can restore synced activities, with reminders off. The full recovery pass belongs to F22. After reboot, clock or permission changes, or a remote schedule edit, reopen the activity and save the reminder again. Do not rely on these reminders for critical deadlines.
+Local saves replace or cancel the event alarm. A delivery checks the saved time, activity status and previous delivery before posting. Changing a reminder alone does not enqueue an activity edit. Signing out removes local reminders. A later sign-in can restore synced activities, with reminders off. Build 16 automatically checks future alerts after system changes and calendar downloads. See [recovery behavior and checks](reminder-recovery-membership.md). Do not rely on these reminders for critical deadlines.
 
 ## Redmi 10C checks
 

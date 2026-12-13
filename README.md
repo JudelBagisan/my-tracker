@@ -2,7 +2,7 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-**Build 15 adds month and year calendar views, upcoming activities on Home and local reminders.** Install over build 14. Enable reminders per activity on this phone. [Calendar guide and phone checks](docs/calendar-reminders.md) cover timing, permissions and recovery limits.
+**Build 16 restores local reminders after restarts and schedule changes.** Install over build 15 and open the app. See [reminder recovery and Redmi 10C checks](docs/reminder-recovery-membership.md). The invitation and membership API is deployed. Shared record access and sharing screens are still pending.
 
 Personal expenses sync between installations. Sign in online to download synced purchases. Offline changes upload when connected. Open Expenses to review competing edits, retry a sync or download the full history again. Unsynced purchases can still be lost if you discard them at sign-out. See [sync behavior and phone checks](docs/expense-sync.md).
 

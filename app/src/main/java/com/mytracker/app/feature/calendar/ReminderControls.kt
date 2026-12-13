@@ -138,10 +138,12 @@ internal fun ReminderSummary(event: ActivityRow, reminder: ReminderRow) {
     val alarms = remember(context) { ActivityAlarms(context) }
     val whenText = Instant.ofEpochMilli(reminder.due).atZone(agendaZone).format(whenLabel)
     val label = when {
-        !reminder.validFor(event) -> "Activity changed · Edit to reset reminder"
+        reminder.timing == Timing.PAUSED -> "Reminder paused · Review the activity conflict"
+        reminder.timing == Timing.EXPIRED -> "Reminder time passed"
+        !reminder.validFor(event) -> "Updating reminder…"
         reminder.delivered -> "Reminder sent"
-        reminder.timing == Timing.BLOCKED || !alarms.notificationsAllowed() -> "Alert unavailable · Check notification settings and save again"
-        reminder.timing == Timing.EXACT && !alarms.exactAllowed() -> "Exact access changed · Edit to reschedule"
+        reminder.timing == Timing.BLOCKED || !alarms.notificationsAllowed() -> "Alert unavailable · Check notification settings"
+        reminder.timing == Timing.EXACT && !alarms.exactAllowed() -> "Exact access changed · Updating alert"
         reminder.timing == Timing.APPROXIMATE -> "Approximate · $whenText Manila"
         else -> "$whenText Manila"
     }

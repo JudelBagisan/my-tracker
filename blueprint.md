@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 15 adds month and year views, upcoming activities on Home and local reminders. See [usage and phone checks](docs/calendar-reminders.md) and [progress](docs/progress.md).
+Build 16 adds reminder recovery. The invitation and membership API is deployed. See [usage and phone checks](docs/reminder-recovery-membership.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F20 and F21.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F22 and F23.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -334,7 +334,7 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 - Depends on: F03.
 - Scope: profiles, typed collections, initial membership model, safe/idempotent personal-book and calendar initialization, RLS, grants, and migrations. Only owner access is enabled initially.
 - Acceptance: two test users cannot read or modify each other's collections; repeat initialization creates no duplicates; ownership cannot be reassigned by a client.
-- Stop: secure personal foundation. Invitation and collaborator permissions wait for F24.
+- Stop: secure personal foundation. F23 adds invitations. F24 enables collaborator permissions.
 
 ### F05 — Local persistence and account isolation
 
@@ -492,7 +492,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F22 — Reminder reconciliation and recovery
 
-- Status: pending
+- Status: awaiting_device_check
+- [Recovery checks](docs/reminder-recovery-membership.md#redmi-10c-checks) cover reboot, permissions and sync. Phone delivery remains unconfirmed.
 - Depends on: F18, F21.
 - Scope: edit/delete/status reconciliation, reboot/time-change recovery, per-device opt-in, stable alarm identities, and account cleanup.
 - Acceptance: no stale/duplicate alarms after updates; reboot recovery works; canceled events stop notifying; remote changes reconcile after sync; denied permissions and force-stop limitations are documented accurately.
@@ -500,7 +501,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F23 — Invitation and membership server workflow
 
-- Status: pending
+- Status: done
+- [Membership API](docs/reminder-recovery-membership.md#invitation-api-for-developers) deployed and tested on the development project. No invitations sent.
 - Depends on: F04, F18.
 - Scope: invite token hashing/expiry, authenticated acceptance, owner-managed roles/revocation, member listing, and audit attribution. No external invitations are sent automatically.
 - Acceptance: expired/reused/revoked invites fail; editors cannot promote themselves or invite members; acceptance is atomic and cannot transfer collection ownership.

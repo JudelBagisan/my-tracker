@@ -60,28 +60,44 @@ class AccountStorage(
     // An old account database can survive process death. Only the last opened account may deliver.
     private val reminderOwner by lazy { this.context.getSharedPreferences("reminder_owner", Context.MODE_PRIVATE) }
 
-    /** Share the session lock with logout. A cold alarm opens only its existing local account file. */
-    internal suspend fun deliverReminder(target: ReminderTarget, due: Long) = mutex.withLock {
-        val session = active
-        val allowed = session?.let { accountFileKey(it.accountId) } ?: reminderOwner.getString("key", null)
-        if (allowed != target.accountKey) return@withLock
-        val name = "tracker-${target.accountKey}.db"
-        if (session == null && !context.getDatabasePath(name).isFile) return@withLock
-        val db = session?.database ?: Room.databaseBuilder(context, TrackerDatabase::class.java, name).build()
-        try {
-            db.deliver(target.activityId, due, System.currentTimeMillis()) { alarms.post(target, it) }
-        } finally {
-            if (session == null) db.close()
+    /** Session changes, alarm recovery and delivery share one lock, even on a cold process start. */
+    private suspend fun withReminderAccount(block: suspend (TrackerDatabase, String) -> Unit) =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val session = active
+                val key = session?.let { accountFileKey(it.accountId) } ?: reminderOwner.getString("key", null)
+                    ?: return@withLock
+                if (session != null) block(session.database, key)
+                else withExistingFile(key) { db -> block(db, key) }
+            }
         }
+
+    private suspend fun withExistingFile(key: String, block: suspend (TrackerDatabase) -> Unit) {
+        if (!key.matches(Regex("[0-9a-f]{64}"))) return
+        val name = "tracker-$key.db"
+        if (!context.getDatabasePath(name).isFile) return
+        val db = Room.databaseBuilder(context, TrackerDatabase::class.java, name).build()
+        try { block(db) } finally { db.close() }
+    }
+
+    internal suspend fun restoreReminders() = withReminderAccount { db, key -> db.reconcile(key, alarms) }
+
+    internal suspend fun deliverReminder(target: ReminderTarget, due: Long) = withReminderAccount { db, key ->
+        if (key == target.accountKey)
+            db.deliver(target.activityId, due, System.currentTimeMillis()) { alarms.post(target, it) }
+    }
+
+    private suspend fun clearAlerts(db: TrackerDatabase, key: String) {
+        val dao = db.reminders()
+        dao.all().forEach { alarms.cancel(ReminderTarget(key, it.activityId)) }
+        dao.clear()
     }
 
     private suspend fun cancelReminders(session: Session) {
         reminderOwner.edit().remove("key").apply()
-        val dao = session.database.reminders()
-        val key = accountFileKey(session.accountId)
-        dao.all().forEach { alarms.cancel(ReminderTarget(key, it.activityId)) }
-        dao.clear()
+        clearAlerts(session.database, accountFileKey(session.accountId))
     }
+
     @Volatile private var active: Session? = null
     private val mutableState = MutableStateFlow(LocalDataState())
     override val state = mutableState.asStateFlow()
@@ -103,8 +119,10 @@ class AccountStorage(
     private suspend fun open(accountId: String?, authorized: () -> Boolean) = withContext(NonCancellable + Dispatchers.IO) {
         mutex.withLock {
             if (!authorized()) return@withLock
-            if (active == null && reminderOwner.getString("key", null) != accountId?.let { accountFileKey(it) }) {
+            val previous = reminderOwner.getString("key", null)
+            if (active == null && previous != null && previous != accountId?.let { accountFileKey(it) }) {
                 reminderOwner.edit().remove("key").apply()
+                withExistingFile(previous) { clearAlerts(it, previous) }
             }
             if (active?.accountId == accountId && (accountId == null || state.value.ready)) return@withLock
             // Mask old UI immediately, before disk cleanup or opening another account.
@@ -245,6 +263,7 @@ class AccountStorage(
                     if (changed) db.writeActivity(session.accountId, event, operation, delete)
                     val existing = db.reminders().get(event.id)
                     val enabled = option?.takeIf { !delete && event.status == EventStatus.SCHEDULED }
+                    if (existing?.delivered == true && enabled?.trigger(event) == existing.due) return@withTransaction changed
                     if (existing != null) alarms.cancel(target)
                     if (enabled == null) db.reminders().remove(event.id)
                     else {
@@ -270,9 +289,20 @@ class AccountStorage(
         internal suspend fun acknowledgeActivity(op: ActivityOperation, receipt: kotlinx.serialization.json.JsonObject) =
             access { it.database.ackActivity(it.accountId, op, receipt) }
         internal suspend fun applyActivities(calendar: String, after: Long, page: JsonArray) =
-            access { it.database.applyActivities(it.accountId, calendar, after, page) }
+            access { session ->
+                val db = session.database
+                val ids = page.mapTo(hashSetOf()) { it.jsonObject.getValue("activity").jsonObject.getValue("id").jsonPrimitive.content }
+                val cursor = db.applyActivities(session.accountId, calendar, after, page)
+                db.reconcile(accountFileKey(session.accountId), alarms, ids)
+                cursor
+            }
         internal suspend fun resolveActivity(pair: ActivityConflict, choice: Resolution) =
-            access { it.database.resolveActivity(it.accountId, pair, choice) }
+            access { session ->
+                val db = session.database
+                val resolved = db.resolveActivity(session.accountId, pair, choice)
+                if (resolved) db.reconcile(accountFileKey(session.accountId), alarms, setOf(pair.phone.id))
+                resolved
+            }
 
         suspend fun expenses(): List<Expense> = access { session ->
             session.database.withTransaction {
