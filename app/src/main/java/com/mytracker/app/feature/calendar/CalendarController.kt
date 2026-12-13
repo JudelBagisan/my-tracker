@@ -1,6 +1,7 @@
 package com.mytracker.app.feature.calendar
 
 import com.mytracker.app.core.database.*
+import com.mytracker.app.core.notifications.ReminderTarget
 import com.mytracker.app.feature.expenses.PersonalCollectionSource
 import java.time.*
 import java.util.UUID
@@ -27,6 +28,7 @@ data class EventDraft(
     val endTime: LocalTime = original?.end()?.toLocalTime() ?: time.plusHours(1),
     val location: String = original?.location.orEmpty(), val notes: String = original?.notes.orEmpty(),
     val status: EventStatus = original?.status ?: EventStatus.SCHEDULED,
+    val reminder: ReminderSpec? = null,
 ) {
     private fun instant(day: LocalDate, clock: LocalTime, old: ZonedDateTime?): Long {
         require(day.year in 1..9999 && zone in ZoneId.getAvailableZoneIds()) { "Choose a valid date and time zone." }
@@ -53,6 +55,8 @@ interface CalendarSource {
     suspend fun calendar(): LocalCollection
     suspend fun list(calendarId: String): List<ActivityRow>
     suspend fun write(event: ActivityRow, operationId: String, delete: Boolean)
+    suspend fun save(event: ActivityRow, operationId: String, delete: Boolean, reminder: ReminderSpec?) =
+        write(event, operationId, delete)
 }
 
 class LocalCalendarSource(
@@ -71,9 +75,10 @@ class LocalCalendarSource(
     override fun changes(calendarId: String) = local.activityChanges().map { local.calendarSnapshot(calendarId) }
     override suspend fun resolve(pair: ActivityConflict, choice: Resolution) =
         local.resolveActivity(pair, choice).also { if (it) enqueue() }
-    override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) {
-        local.saveActivity(event, operationId, delete)
-        enqueue()
+    override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) =
+        save(event, operationId, delete, null)
+    override suspend fun save(event: ActivityRow, operationId: String, delete: Boolean, reminder: ReminderSpec?) {
+        if (local.saveWithReminder(event, operationId, delete, reminder)) enqueue()
     }
 }
 
@@ -82,13 +87,20 @@ data class CalendarState(
     val draft: EventDraft? = null, val selected: String? = null,
     val busy: Boolean = false, val error: String? = null,
     val pending: Set<String> = emptySet(), val conflicts: List<ActivityConflict> = emptyList(),
-    val day: LocalDate = LocalDate.now(agendaZone), val weekly: Boolean = false,
+    val day: LocalDate = LocalDate.now(agendaZone), val view: CalendarView = CalendarView.DAY,
     val filter: AgendaFilter = AgendaFilter(),
-)
+    val refreshFailed: Boolean = false,
+    val reminders: Map<String, ReminderRow> = emptyMap(),
+) {
+    val weekly get() = view == CalendarView.WEEK
+}
 
 class CalendarController(private val scope: CoroutineScope) {
     private val mutable = MutableStateFlow(CalendarState())
     val state = mutable.asStateFlow()
+    private val request = MutableStateFlow<ReminderTarget?>(null)
+    val requested = request.asStateFlow()
+    fun requestOpen(target: ReminderTarget?) { request.value = target }
     private var source: CalendarSource? = null
     private var task: Job? = null
     private var observer: Job? = null
@@ -106,7 +118,7 @@ class CalendarController(private val scope: CoroutineScope) {
         if (state.value.calendar != null && observer?.isActive == true) return
         runTask("Connect to set up your calendar, then retry.") { bound ->
             val calendar = bound.calendar()
-            state.value.copy(calendar = calendar, events = bound.list(calendar.id), busy = false)
+            state.value.copy(calendar = calendar, events = bound.list(calendar.id), busy = false, refreshFailed = false)
         }
     }
 
@@ -117,19 +129,28 @@ class CalendarController(private val scope: CoroutineScope) {
                 bound.changes(calendar).collect { snapshot ->
                     if (epoch == generation) mutable.update { current ->
                         current.copy(events = snapshot.events, conflicts = snapshot.conflicts, pending = snapshot.pending,
+                            reminders = snapshot.reminders,
                             selected = current.selected?.takeIf { id -> snapshot.events.any { it.id == id } })
                     }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                if (epoch == generation) mutable.update { it.copy(error = "Couldn’t refresh calendar. Try again.") }
+                if (epoch == generation) mutable.update { it.copy(refreshFailed = true, error = "Couldn’t refresh calendar. Try again.") }
             }
         }
     }
 
-    fun navigate(day: LocalDate, weekly: Boolean = state.value.weekly) {
-        if (day.year in 1..9999) mutable.update { it.copy(day = day, weekly = weekly) }
+    fun navigate(day: LocalDate, weekly: Boolean = state.value.weekly) =
+        show(day, if (weekly) CalendarView.WEEK else CalendarView.DAY)
+
+    fun show(day: LocalDate, view: CalendarView) {
+        if (day.year in 1..9999) mutable.update { it.copy(day = day, view = view) }
+    }
+
+    fun openActivity(id: String) {
+        val row = state.value.events.firstOrNull { it.id == id } ?: return
+        mutable.update { it.copy(day = row.agendaDate(), view = CalendarView.DAY, selected = id, draft = null, error = null) }
     }
     fun filter(value: AgendaFilter) = mutable.update { it.copy(filter = value) }
     fun resolve(pair: ActivityConflict, choice: Resolution) {
@@ -168,7 +189,10 @@ class CalendarController(private val scope: CoroutineScope) {
         val calendar = current.calendar ?: return
         if (current.busy || current.draft != null) return
         val original = current.events.firstOrNull { it.id == current.selected }
-        mutable.update { it.copy(draft = EventDraft(calendar.id, original, date = original?.date() ?: current.day), error = null) }
+        val saved = current.reminders[current.selected]
+        val reminder = saved?.takeIf { !it.delivered && it.due > System.currentTimeMillis() }?.spec()
+        mutable.update { it.copy(draft = EventDraft(calendar.id, original, date = original?.date() ?: current.day,
+            reminder = reminder), error = null) }
     }
 
     fun change(update: (EventDraft) -> EventDraft) {
@@ -180,6 +204,11 @@ class CalendarController(private val scope: CoroutineScope) {
         val draft = state.value.draft ?: return
         val row = try { draft.record() } catch (error: IllegalArgumentException) {
             mutable.update { it.copy(error = error.message) }
+            return
+        }
+        if (row.status == EventStatus.SCHEDULED && draft.reminder != null &&
+            draft.reminder.trigger(row) <= System.currentTimeMillis()) {
+            mutable.update { it.copy(error = "Choose a future reminder time or turn off Remind me.") }
             return
         }
         persist(row, draft.operation, false)
@@ -199,9 +228,9 @@ class CalendarController(private val scope: CoroutineScope) {
     private fun persist(row: ActivityRow, operation: String, delete: Boolean) {
         val current = state.value
         runTask("Couldn’t save the change. Try again.") { bound ->
-            bound.write(row, operation, delete)
-            val rest = state.value.events.filterNot { it.id == row.id }
-            state.value.copy(events = if (delete) rest else rest + row.copy(localRevision = row.localRevision + 1),
+            bound.save(row, operation, delete, current.draft?.reminder)
+            val events = bound.list(row.calendarId)
+            state.value.copy(events = events,
                 day = if (delete) current.day else row.agendaDate(), draft = null, busy = false,
                 selected = row.id.takeUnless { delete })
         }

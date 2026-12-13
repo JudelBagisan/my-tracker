@@ -2,7 +2,16 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F18 activity synchronization and F19 day and week agendas implemented.** Physical acceptance after F03 is still pending. See the [Calendar guide and two-device checks](activity-sync-agenda.md).
+**F20 month and year views and F21 local reminders implemented.** Physical checks after F03 remain unconfirmed. See [Calendar and reminder usage and phone checks](calendar-reminders.md).
+
+## F20 and F21 · Build 15
+
+- Used the local Kotlin Patterns, Coroutines/Flow and UI/UX Pro Max skills. Checked the Android notification and alarm references linked in the guide.
+- Month uses Monday-first cells with activity dots. Year shows counts by month. The four views share filters and date selection. Overnight events observe the same midnight boundary as Day and Week. Home shows up to three upcoming scheduled activities and opens their details.
+- Room v7 stores per-installation reminder preferences. Setting an alert alone leaves the activity outbox untouched. Notification permission is requested on opt-in. AlarmManager uses exact access where available and offers approximate delivery otherwise. Alert taps check the account before opening the activity. No Supabase or signing changes.
+- Delivery checks the last active account, local event, trigger and previous delivery. Local edits replace or clear alarms. Recovery after reboot, time changes, permission changes and remote schedule edits remains F22 work.
+- **104 Android tests passed** with zero failures, errors or skips. Lint reported zero errors and 36 warnings. Verified upgrades from Room v1–6, month and year boundaries, Home navigation, reminder offsets, blocked notifications, exact and approximate scheduling, single delivery, account isolation and tap routing. Reviewed host renders for the 360 dp calendar, Home card and alert settings. The signed build log is in `.tools/calendar-15-final.log`.
+- No Android phone was attached. Verify system prompts, real notification timing, the lock screen, cold-start taps and background limits on the Redmi 10C.
 
 ## F18 and F19 · Build 14
 
@@ -102,10 +111,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-14.apk`, version `0.1.14-dev`, code 14, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `e01ce70338b68f309cb7d4e3d7d95bc1df83b7bf4eadae7a14771cc9c7a5b868`.
+- Latest verified APK is `dist/my-tracker-dev-15.apk`, version `0.1.15-dev`, code 15, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `a65ed7f71c0fdcc1f101f60cebb9e30fd70141bb6fc1783589a3388a3ce7d281`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 14 syncs personal purchases and activities. Only uploaded records can be restored after sign-out. Shared calendars and reminders remain pending.
+- Build 15 adds monthly and annual calendar views and local-only alerts. Synced records can be restored on sign-in. Reminders are cleared on logout.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -129,7 +138,7 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 14 on the Redmi 10C](activity-sync-agenda.md#redmi-10c-checks). F20 adds the month and year calendar and upcoming Home activities. F21 adds device-local reminders. Use build number 15 or higher.
+Review [build 15 on the Redmi 10C](calendar-reminders.md#redmi-10c-checks). F22 covers reminder reconciliation and recovery. F23 is the invitation and membership server workflow. Use build number 16 or higher.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 

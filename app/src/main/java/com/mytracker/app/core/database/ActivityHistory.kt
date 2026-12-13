@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 
 data class ActivityConflict(val phone: ActivityRow, val cloud: ActivityRow)
 data class CalendarSnapshot(val events: List<ActivityRow>, val pending: Set<String> = emptySet(),
-    val conflicts: List<ActivityConflict> = emptyList())
+    val conflicts: List<ActivityConflict> = emptyList(), val reminders: Map<String, ReminderRow> = emptyMap())
 
 private suspend fun TrackerDatabase.calendar(owner: String, id: String) {
     val row = checkNotNull(records().collection(id))
@@ -35,7 +35,8 @@ internal suspend fun TrackerDatabase.calendarSnapshot(owner: String, id: String)
         check(cloud.id == phone.id && cloud.serverRevision == conflict.revision)
         ActivityConflict(phone, cloud)
     }
-    CalendarSnapshot(dao.list(id), dao.pending().mapTo(hashSetOf()) { it.activityId }, pairs)
+    CalendarSnapshot(dao.list(id), dao.pending().mapTo(hashSetOf()) { it.activityId }, pairs,
+        reminders().all().associateBy { it.activityId })
 }
 
 private fun ActivityOperation.basedOn(revision: Long): String {

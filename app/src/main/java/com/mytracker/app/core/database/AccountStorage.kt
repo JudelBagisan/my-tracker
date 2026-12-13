@@ -1,6 +1,8 @@
 package com.mytracker.app.core.database
 
 import android.content.Context
+import com.mytracker.app.core.notifications.ActivityAlarms
+import com.mytracker.app.core.notifications.ReminderTarget
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -54,6 +56,32 @@ class AccountStorage(
 ) : LocalDataController {
     private val context = context.applicationContext
     private val mutex = Mutex()
+    private val alarms = ActivityAlarms(this.context)
+    // An old account database can survive process death. Only the last opened account may deliver.
+    private val reminderOwner by lazy { this.context.getSharedPreferences("reminder_owner", Context.MODE_PRIVATE) }
+
+    /** Share the session lock with logout. A cold alarm opens only its existing local account file. */
+    internal suspend fun deliverReminder(target: ReminderTarget, due: Long) = mutex.withLock {
+        val session = active
+        val allowed = session?.let { accountFileKey(it.accountId) } ?: reminderOwner.getString("key", null)
+        if (allowed != target.accountKey) return@withLock
+        val name = "tracker-${target.accountKey}.db"
+        if (session == null && !context.getDatabasePath(name).isFile) return@withLock
+        val db = session?.database ?: Room.databaseBuilder(context, TrackerDatabase::class.java, name).build()
+        try {
+            db.deliver(target.activityId, due, System.currentTimeMillis()) { alarms.post(target, it) }
+        } finally {
+            if (session == null) db.close()
+        }
+    }
+
+    private suspend fun cancelReminders(session: Session) {
+        reminderOwner.edit().remove("key").apply()
+        val dao = session.database.reminders()
+        val key = accountFileKey(session.accountId)
+        dao.all().forEach { alarms.cancel(ReminderTarget(key, it.activityId)) }
+        dao.clear()
+    }
     @Volatile private var active: Session? = null
     private val mutableState = MutableStateFlow(LocalDataState())
     override val state = mutableState.asStateFlow()
@@ -75,6 +103,9 @@ class AccountStorage(
     private suspend fun open(accountId: String?, authorized: () -> Boolean) = withContext(NonCancellable + Dispatchers.IO) {
         mutex.withLock {
             if (!authorized()) return@withLock
+            if (active == null && reminderOwner.getString("key", null) != accountId?.let { accountFileKey(it) }) {
+                reminderOwner.edit().remove("key").apply()
+            }
             if (active?.accountId == accountId && (accountId == null || state.value.ready)) return@withLock
             // Mask old UI immediately, before disk cleanup or opening another account.
             mutableState.value = LocalDataState(accountId)
@@ -100,6 +131,7 @@ class AccountStorage(
                 val destination = preferences.data.first()[startKey].validDestination()
                 val count = database.records().pendingCount() // Open/validate before allowing the shell.
                 val session = Session(accountId, database, preferences, preferenceJob)
+                reminderOwner.edit().putString("key", key).apply()
                 active = session
                 mutableState.value = LocalDataState(accountId, true, destination, count)
                 session.observation = scope.launch {
@@ -200,6 +232,29 @@ class AccountStorage(
 
         internal suspend fun saveActivity(row: ActivityRow, operationId: String, delete: Boolean = false) =
             access { it.database.writeActivity(it.accountId, row, operationId, delete) }
+
+        internal suspend fun saveWithReminder(event: ActivityRow, operation: String, delete: Boolean, option: ReminderSpec?) =
+            access { session ->
+                val db = session.database
+                val target = ReminderTarget(accountFileKey(session.accountId), event.id)
+                db.withTransaction {
+                    val calendar = checkNotNull(db.records().collection(event.calendarId))
+                    require(calendar.ownerId == session.accountId && calendar.kind == "calendar")
+                    val old = db.activities().find(event.id)
+                    val changed = delete || old != event.copy(serverRevision = old?.serverRevision)
+                    if (changed) db.writeActivity(session.accountId, event, operation, delete)
+                    val existing = db.reminders().get(event.id)
+                    val enabled = option?.takeIf { !delete && event.status == EventStatus.SCHEDULED }
+                    if (existing != null) alarms.cancel(target)
+                    if (enabled == null) db.reminders().remove(event.id)
+                    else {
+                        val due = enabled.trigger(event)
+                        val timing = alarms.schedule(target, due)
+                        db.reminders().put(ReminderRow(event.id, enabled.minutes, enabled.at.toSecondOfDay() / 60, due, timing))
+                    }
+                    changed
+                }
+            }
 
         internal suspend fun activityQueue() = access { it.database.activities().pending() }
 
@@ -336,6 +391,7 @@ class AccountStorage(
                 val count = dao.pendingCount() + session.database.activities().pendingCount()
                 if (count > 0 && !discardPending) return@withLock count
                 cleanupHooks.forEach { it.cancelAccountWork(accountId) }
+                cancelReminders(session)
                 dao.clearAccount()
                 mutableState.value = LocalDataState()
                 releaseActive(clearSynced = false)
@@ -351,6 +407,7 @@ class AccountStorage(
         try {
             if (clearSynced) {
                 cleanupHooks.forEach { it.cancelAccountWork(session.accountId) }
+                cancelReminders(session)
                 session.database.records().clearSyncedCollections()
             }
         } finally {

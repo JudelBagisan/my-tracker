@@ -163,6 +163,12 @@
 - Reuse the account-bound worker and authenticated Supabase client. Each record type keeps its own pending operations, cursor, conflicts and visible status. A cloud deletion is permanent for that ID. Choosing to retain an offline edit creates a new activity.
 - Use Monday weeks and Manila display time. Preserve floating dates and event zones. Stack overlaps with explicit labels and omit empty hourly groups. See [Calendar sync and agenda](activity-sync-agenda.md).
 
+## F20 and F21 · December 13, 2026
+
+- Keep Monday weeks and Manila dates in the month grid and annual counts. Count multi-day plans once per month. Home shows three upcoming scheduled activities regardless of the current agenda filter.
+- Keep reminder preferences in account-specific Room storage on each installation. No cloud fields or migration. Default all-day alerts to 9 AM Manila with an editable clock. Require an explicit toggle before requesting notifications. Offer approximate timing if precise alarms are unavailable.
+- See [Calendar and reminder behavior](calendar-reminders.md). F22 remains the recovery and reconciliation step.
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)

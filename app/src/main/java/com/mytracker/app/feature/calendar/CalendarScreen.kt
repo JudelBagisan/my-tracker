@@ -71,8 +71,9 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
     val stale = draft?.original?.let { original ->
         original.localRevision != selected?.localRevision || conflict != null
     } == true
-    key(draft?.id, state.selected) {
-        LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(20.dp),
+    key(draft?.id, state.selected, state.view) {
+        val month = state.view == CalendarView.MONTH && draft == null && selected == null
+        LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(horizontal = if (month) 12.dp else 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 SectionTitle(when {
@@ -94,7 +95,7 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
             if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (draft == null && state.error != null) item {
                 Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                if (state.calendar == null || state.error?.contains("refresh calendar") == true) OutlinedButton(onClick = controller::open) { Text("Retry") }
+                if (state.calendar == null || state.refreshFailed) OutlinedButton(onClick = controller::open) { Text("Retry") }
             }
             when {
                 draft != null -> {
@@ -124,6 +125,7 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                             Text(selected.status.label, style = MaterialTheme.typography.titleMedium)
                             if (selected.location.isNotBlank()) Text(selected.location)
                             if (selected.notes.isNotBlank()) Text(selected.notes)
+                            state.reminders[selected.id]?.let { ReminderSummary(selected, it) }
                             if (selected.id in state.pending) ActionLabel(R.drawable.ic_phone, "Pending sync")
                         }
                     }
@@ -180,6 +182,7 @@ private fun EventFields(draft: EventDraft, change: ((EventDraft) -> EventDraft) 
                 PickerButton("Time zone", draft.zone, enabled, chooseZone)
             }
         }
+        if (draft.status == EventStatus.SCHEDULED) ReminderControls(draft, change, enabled)
         TextButton(onClick = { more = !more }) {
             ActionLabel(if (more) R.drawable.ic_close else R.drawable.ic_add, "Location and notes")
         }
@@ -255,7 +258,7 @@ private fun ZonePicker(modifier: Modifier, close: () -> Unit, select: (String) -
 }
 
 @Composable
-private fun PickerButton(label: String, value: String, enabled: Boolean, open: () -> Unit) {
+internal fun PickerButton(label: String, value: String, enabled: Boolean, open: () -> Unit) {
     OutlinedButton(onClick = open, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium)
@@ -266,7 +269,7 @@ private fun PickerButton(label: String, value: String, enabled: Boolean, open: (
 }
 
 @Composable
-private fun Toggle(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked, change, enabled = enabled, modifier = Modifier.semantics {

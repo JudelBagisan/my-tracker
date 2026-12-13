@@ -56,7 +56,7 @@ class ExpenseStorageTest {
             assertEquals(book, db.records().collections().single().id)
             assertEquals(op, db.records().pending().single().operationId)
             assertTrue(db.expenses().all().isEmpty())
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
         } finally { db.close() }
     }
 
@@ -191,6 +191,8 @@ class ExpenseStorageTest {
 
     @Test fun upgradePreservesV5() = upgradeWithPurchase(5)
 
+    @Test fun upgradePreservesV6() = upgradeWithPurchase(6)
+
     private fun upgradeWithPurchase(version: Int) = runBlocking {
         val calendar = id(); val event = id(); val queued = id()
         val account=id(); val book=id(); val expense=id(); val item=id(); val operation=id()
@@ -211,7 +213,7 @@ class ExpenseStorageTest {
             db.execSQL("INSERT INTO outbox VALUES (1, ?, ?, '{}', 1)",arrayOf(operation,book))
             val setup=schema.getJSONArray("setupQueries")
             for(i in 0 until setup.length()) db.execSQL(setup.getString(i))
-            if (version == 5) {
+            if (version >= 5) {
                 db.execSQL("INSERT INTO collections VALUES (?, ?, 'calendar', 'Personal', 1, 1)",arrayOf(calendar,account))
                 db.execSQL("INSERT INTO activities VALUES (?, ?, 'Holiday', '2026-12-31', NULL, NULL, NULL, '', '', 'SCHEDULED', 1, NULL, NULL)",
                     arrayOf(event,calendar))
@@ -222,7 +224,7 @@ class ExpenseStorageTest {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default); val storage=AccountStorage(context,scope)
         try {
             storage.switchAccount(account); val repo=storage.repository(account)
-            if (version == 5) {
+            if (version >= 5) {
                 assertEquals(event, repo.calendarEvents(calendar).single().id)
                 assertEquals(queued, repo.activityHead()?.operationId)
             }
@@ -237,7 +239,7 @@ class ExpenseStorageTest {
                 val tombstone=db.expenses().expense(expense)!!
                 assertNotNull(tombstone.deletedAt); assertEquals(5L,tombstone.serverRevision)
                 assertEquals(item,db.expenses().items(expense).single().id)
-                assertTrue(db.expenses().all().isEmpty()); assertEquals(6,db.openHelper.writableDatabase.version)
+                assertTrue(db.expenses().all().isEmpty()); assertEquals(7,db.openHelper.writableDatabase.version)
             } finally { db.close() }
         } finally { storage.close(); scope.cancel() }
     }

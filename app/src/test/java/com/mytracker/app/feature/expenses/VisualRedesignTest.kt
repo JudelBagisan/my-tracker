@@ -120,7 +120,7 @@ class VisualRedesignTest {
         compose.runOnIdle { assertEquals(Resolution.PHONE, decision) }
     }
 
-    @Test fun agendaNavigation() {
+    @Test @Config(qualifiers = "w360dp-h800dp") fun agendaNavigation() {
         val controller = CalendarController(scope)
         val calendar = LocalCollection(id(), id(), "calendar", "Personal", 1)
         val date = LocalDate.of(2026, 12, 31)
@@ -143,6 +143,13 @@ class VisualRedesignTest {
         compose.runOnIdle { controller.navigate(date) }
         compose.onNodeWithText("Holiday").assertIsDisplayed()
         capture("agenda-day")
+        compose.onNodeWithText("Year").performClick()
+        capture("calendar-year")
+        compose.onNodeWithText("Dec").performScrollTo().performClick()
+        compose.onNodeWithText("6").assertIsDisplayed()
+        capture("calendar-month")
+        compose.onNodeWithContentDescription("Thursday, December 31, 2026, 3 activities").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(CalendarView.DAY, controller.state.value.view); assertEquals(date, controller.state.value.day) }
         compose.onNodeWithContentDescription("Next day").performClick()
         compose.onNodeWithText("Evening shift").assertIsDisplayed()
         compose.onNodeWithText("Holiday").assertDoesNotExist()
@@ -155,6 +162,78 @@ class VisualRedesignTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Thu, Dec 31, 2026"))
         compose.onNodeWithText("Thu, Dec 31, 2026").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(date, controller.state.value.day); assertFalse(controller.state.value.weekly) }
+    }
+
+    @Test fun reminderOptions() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val notifications = app.getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Shadows.shadowOf(notifications).setNotificationsEnabled(true)
+        org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        var draft by mutableStateOf(EventDraft(id(), title = "Trip", allDay = true))
+        compose.setContent {
+            MyTrackerTheme(darkTheme = false) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    ReminderControls(draft, { draft = it(draft) }, true)
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertNull(draft.reminder)
+            assertNull(notifications.getNotificationChannel(com.mytracker.app.core.notifications.REMINDER_CHANNEL))
+        }
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        compose.onNodeWithText("All-day alert · Manila").assertIsDisplayed()
+        compose.onNodeWithText("Allow exact alarms").assertIsDisplayed()
+        compose.onNodeWithText("At selected time").performClick()
+        compose.onNodeWithText("15 minutes before").performClick()
+        compose.runOnIdle { assertEquals(15, draft.reminder?.minutes) }
+        capture("reminder-options")
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        compose.runOnIdle { assertNull(draft.reminder) }
+        org.robolectric.Shadows.shadowOf(notifications).setNotificationsEnabled(false)
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        compose.onNodeWithText("Notification settings").assertIsDisplayed()
+        compose.runOnIdle { assertNull(draft.reminder) }
+    }
+
+    @Test fun upcomingAndTap() {
+        val controller = CalendarController(scope)
+        val calendar = LocalCollection(id(), id(), "calendar", "Personal", 1)
+        val date = LocalDate.now(agendaZone).plusDays(1)
+        val rows = listOf(EventDraft(calendar.id, title = "Clinic appointment", date = date).record(),
+            EventDraft(calendar.id, title = "Holiday", allDay = true, date = date).record())
+        controller.bind(object : CalendarSource {
+            override suspend fun calendar() = calendar
+            override suspend fun list(calendarId: String) = rows
+            override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) = Unit
+        })
+        var opened = 0
+        compose.setContent {
+            MyTrackerTheme(darkTheme = false) {
+                CalendarRequests(calendar.ownerId, controller) { opened++ }
+                Surface(Modifier.fillMaxSize().padding(20.dp)) {
+                    androidx.compose.foundation.layout.Column { UpcomingActivities(calendar.ownerId, controller) { opened++ } }
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("home-upcoming")
+        compose.onNodeWithText("Clinic appointment").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(rows.first().id, controller.state.value.selected)
+            controller.requestOpen(com.mytracker.app.core.notifications.ReminderTarget("wrong", rows.last().id))
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(1, opened)
+            assertEquals(rows.first().id, controller.state.value.selected)
+            val account = com.mytracker.app.core.database.AccountStorage.accountFileKey(calendar.ownerId)
+            controller.requestOpen(com.mytracker.app.core.notifications.ReminderTarget(account, rows.last().id))
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(2, opened); assertEquals(rows.last().id, controller.state.value.selected) }
     }
 
     @Test fun activityViews() {

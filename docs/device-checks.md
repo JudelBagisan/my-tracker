@@ -160,3 +160,7 @@ Pending on the Redmi 10C. Use the [Insights and Calendar checklist](insights-cal
 ## F18 and F19 — build 14
 
 Pending on the Redmi 10C. Follow the [Calendar sync and agenda checklist](activity-sync-agenda.md#redmi-10c-checks), including an upgrade over build 13 and a second installation signed into the same account.
+
+## F20 and F21 — build 15
+
+Pending on the Redmi 10C. Use the [month, year, Home and reminder checklist](calendar-reminders.md#redmi-10c-checks). Record notification and alarm permission states, actual delivery times and tap results. F22 covers recovery.

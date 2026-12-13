@@ -38,6 +38,7 @@ internal fun HomeScreen(
     onPurchase: (String) -> Unit, onSync: () -> Unit, modifier: Modifier = Modifier,
     chooseBook: Boolean = false, showBook: Boolean = false,
     problem: String? = null, busy: Boolean = false, pending: Int = 0, upload: UploadState = UploadState(),
+    upcoming: (@Composable () -> Unit)? = null,
     offline: Boolean = false, conflictIds: Set<String> = emptySet(), drafting: Boolean = false,
 ) {
     val large = LocalDensity.current.fontScale >= 1.3f
@@ -79,6 +80,7 @@ internal fun HomeScreen(
             else -> {
                 if (showBook) ActionLabel(R.drawable.ic_expenses, data.book.name)
                 SpendingCard(data, drafting, !busy, onAdd, onBrowse)
+                upcoming?.invoke()
                 if (large) {
                     RecentTitle()
                     TextButton(onClick = { onBrowse(ExpensePeriod.ALL) }) { Text("View all") }

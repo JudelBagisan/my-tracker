@@ -1,6 +1,8 @@
 package com.mytracker.app.feature.calendar
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import com.mytracker.app.feature.home.reportingDate
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +56,10 @@ internal fun LazyListScope.agendaItems(days: List<AgendaDay>, controller: Calend
     }
     items(state.conflicts, key = { "review-" + it.phone.id }) { pair ->
         ActivityReview(pair, state.busy, controller::resolve)
+    }
+    if (state.view == CalendarView.MONTH || state.view == CalendarView.YEAR) {
+        item { CalendarGrid(state, controller, reportingDate()) }
+        return
     }
     if (state.events.isEmpty() && !state.weekly) {
         item { TrackerCard { TrackerHeading("No activities yet") } }
@@ -130,32 +136,40 @@ private fun AgendaNavigation(state: CalendarState, controller: CalendarControlle
     val date = state.day
     val first = date.monday()
     val last = first.plusDays(6)
-    val step = if (state.weekly) 7L else 1L
-    val label = if (!state.weekly) date.format(dateLabel) else
-        first.format(if (first.year == last.year) compactDate else dateLabel) + " – " + last.format(dateLabel)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(false, true).forEach { week ->
-            FilterChip(selected = state.weekly == week, onClick = { controller.navigate(date, week) },
-                label = { Text(if (week) "Week" else "Day") },
-                leadingIcon = if (state.weekly == week) { { TrackerIcon(R.drawable.ic_check) } } else null)
+    val mode = state.view
+    val label = when (mode) {
+        CalendarView.DAY -> date.format(dateLabel)
+        CalendarView.WEEK -> first.format(if (first.year == last.year) compactDate else dateLabel) + " – " + last.format(dateLabel)
+        CalendarView.MONTH -> date.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) + " " + date.year
+        CalendarView.YEAR -> date.year.toString()
+    }
+    fun shift(amount: Long) = when (mode) {
+        CalendarView.DAY -> date.plusDays(amount)
+        CalendarView.WEEK -> date.plusWeeks(amount)
+        CalendarView.MONTH -> date.plusMonths(amount)
+        CalendarView.YEAR -> date.plusYears(amount)
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CalendarView.entries.forEach { option ->
+            FilterChip(selected = mode == option, onClick = { controller.show(date, option) },
+                label = { Text(option.label) }, modifier = Modifier.heightIn(min = 48.dp))
         }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = { controller.navigate(LocalDate.now(agendaZone), false) }) { Text("Today") }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { controller.navigate(date.minusDays(step)) }, enabled = date.minusDays(step).year >= 1) {
-            TrackerIcon(R.drawable.ic_back, if (state.weekly) "Previous week" else "Previous day")
+        IconButton(onClick = { controller.show(shift(-1), mode) }, enabled = shift(-1).year >= 1) {
+            TrackerIcon(R.drawable.ic_back, "Previous " + mode.label.lowercase())
         }
         TextButton(onClick = { picker = true }, modifier = Modifier.weight(1f)) { ActionLabel(R.drawable.ic_down, label) }
-        IconButton(onClick = { controller.navigate(date.plusDays(step)) }, enabled = date.plusDays(step).year <= 9999) {
-            TrackerIcon(R.drawable.ic_chevron, if (state.weekly) "Next week" else "Next day")
+        IconButton(onClick = { controller.show(shift(1), mode) }, enabled = shift(1).year <= 9999) {
+            TrackerIcon(R.drawable.ic_chevron, "Next " + mode.label.lowercase())
         }
+        TextButton(onClick = { controller.navigate(LocalDate.now(agendaZone), false) }) { Text("Today") }
     }
     if (picker) {
         val selected = rememberDatePickerState(date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), yearRange = 1..9999)
         DatePickerDialog(onDismissRequest = { picker = false }, confirmButton = {
             TextButton(enabled = selected.selectedDateMillis != null, onClick = {
-                selected.selectedDateMillis?.let { controller.navigate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                selected.selectedDateMillis?.let { controller.show(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate(), mode) }
                 picker = false
             }) { Text("Use date") }
         }, dismissButton = { TextButton(onClick = { picker = false }) { Text("Cancel") } }) { DatePicker(selected) }

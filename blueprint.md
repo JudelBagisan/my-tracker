@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 14 adds personal calendar synchronization and daily and weekly agendas. See [usage and phone checks](docs/activity-sync-agenda.md) and [progress](docs/progress.md).
+Build 15 adds month and year views, upcoming activities on Home and local reminders. See [usage and phone checks](docs/calendar-reminders.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F18 and F19.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F20 and F21.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -474,7 +474,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F20 — Month/year calendar and Home activities
 
-- Status: pending
+- Status: awaiting_device_check
+- [Calendar views and Home](docs/calendar-reminders.md) include filtered event markers, year counts, date drill-down and the next three scheduled activities.
 - Depends on: F19, F14.
 - Scope: month grid, compact year overview, date drill-down, activity markers, and upcoming-activities Home card.
 - Acceptance: month lengths, leap dates, year transitions, selected dates, and empty days render correctly; Home opens the selected activity.
@@ -482,7 +483,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F21 — Basic local reminders
 
-- Status: pending
+- Status: awaiting_device_check
+- [Device reminders](docs/calendar-reminders.md) support preset and custom offsets, all-day clock times, notification access, exact and approximate alarms, and account-checked taps. Physical delivery is unconfirmed.
 - Depends on: F17.
 - Scope: reminder controls, local preferences, notification channel/permission flow, alarm scheduling, exact-access handling, and notification deep links.
 - Acceptance: on the physical phone, enabled reminders appear and open the right event; denied access is explained; saving without a reminder requests no unnecessary permission.

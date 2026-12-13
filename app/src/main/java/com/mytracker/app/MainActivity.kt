@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mytracker.app.core.designsystem.MyTrackerTheme
 import com.mytracker.app.core.database.AccountStorage
+import com.mytracker.app.core.notifications.reminderTarget
 import com.mytracker.app.feature.auth.AuthViewModel
 import com.mytracker.app.feature.auth.AuthenticatedApp
 import com.mytracker.app.core.sync.UploadRuntime
@@ -75,8 +76,9 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeLink(incoming: Intent) {
         val link = incoming.dataString ?: return
+        val reminder = incoming.reminderTarget()
         incoming.data = null
         intent = Intent(this, MainActivity::class.java)
-        authModel.acceptLink(link)
+        if (reminder != null) authModel.calendar.requestOpen(reminder) else authModel.acceptLink(link)
     }
 }

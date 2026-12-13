@@ -47,6 +47,8 @@ import com.mytracker.app.core.designsystem.TrackerSpacing
 import com.mytracker.app.feature.home.HomeRoute
 import com.mytracker.app.feature.calendar.CalendarController
 import com.mytracker.app.feature.calendar.CalendarScreen
+import com.mytracker.app.feature.calendar.CalendarRequests
+import com.mytracker.app.feature.calendar.UpcomingActivities
 import com.mytracker.app.feature.insights.InsightsScreen
 import com.mytracker.app.feature.shell.FeaturePlaceholder
 import com.mytracker.app.feature.shell.SettingsScreen
@@ -67,6 +69,12 @@ fun MyTrackerApp(
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sectionPickerOpen by rememberSaveable { mutableStateOf(false) }
+    fun openCalendar() {
+        settingsOpen = false
+        sectionPickerOpen = false
+        destinationName = AppDestination.Calendar.name
+    }
+    CalendarRequests(accountId, calendar, ::openCalendar)
     val destination = AppDestination.entries.firstOrNull { it.name == destinationName }
         ?: AppDestination.Home
     val savedScreens = rememberSaveableStateHolder()
@@ -153,6 +161,7 @@ fun MyTrackerApp(
                     destination == AppDestination.Home -> HomeRoute(
                         accountId, expenses, upload, pendingCount, retryUpload,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },
+                        upcoming = { UpcomingActivities(accountId, calendar, ::openCalendar) },
                         modifier = contentModifier,
                     )
                     destination == AppDestination.Expenses -> ExpenseScreen(expenses,

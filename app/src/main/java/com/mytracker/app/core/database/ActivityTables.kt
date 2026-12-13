@@ -75,7 +75,7 @@ internal interface ActivityDao {
     suspend fun head(): ActivityOperation?
     @Query("DELETE FROM activity_outbox WHERE operationId=:id") suspend fun remove(id: String): Int
     @Query("UPDATE activity_outbox SET payload=:payload WHERE operationId=:id") suspend fun rebase(id: String, payload: String): Int
-    @Query("SELECT (SELECT count(*) FROM activities) + (SELECT count(*) FROM activity_outbox) + (SELECT count(*) FROM activity_conflicts)")
+    @Query("SELECT (SELECT count(*) FROM activities) + (SELECT count(*) FROM activity_outbox) + (SELECT count(*) FROM activity_conflicts) + (SELECT count(*) FROM local_reminders)")
     fun changes(): kotlinx.coroutines.flow.Flow<Int>
     @Query("SELECT * FROM activities WHERE calendarId = :calendar AND deletedAt IS NULL")
     suspend fun list(calendar: String): List<ActivityRow>

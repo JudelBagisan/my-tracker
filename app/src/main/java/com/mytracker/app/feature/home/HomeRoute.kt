@@ -82,6 +82,7 @@ internal fun isOffline(): Boolean {
 internal fun HomeRoute(
     accountId: String, controller: ExpenseController, upload: UploadState, pending: Int,
     retry: () -> Unit, onOpenExpenses: () -> Unit, modifier: Modifier = Modifier,
+    upcoming: (@Composable () -> Unit)? = null,
 ) {
     val state = controller.state.collectAsStateWithLifecycle().value
     val date = reportingDate()
@@ -113,7 +114,7 @@ internal fun HomeRoute(
         else -> null
     }
     HomeScreen(
-        data = data.takeIf { available }, date = date, modifier = modifier, problem = problem,
+        data = data.takeIf { available }, date = date, modifier = modifier, problem = problem, upcoming = upcoming,
         chooseBook = !available && state.books.isNotEmpty(), showBook = selected.isNotEmpty(),
         busy = state.saving || state.loading, pending = pending, upload = upload, offline = offline,
         conflictIds = state.conflicts.mapTo(mutableSetOf()) { it.id }, drafting = state.draft != null,
