@@ -43,7 +43,7 @@ internal fun dashboard(accountId: String, state: ExpenseUiState, date: LocalDate
 }
 
 @Composable
-private fun reportingDate(): LocalDate {
+internal fun reportingDate(): LocalDate {
     val owner = LocalLifecycleOwner.current
     val date by produceState(LocalDate.now(reportingZone), owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -59,7 +59,7 @@ private fun reportingDate(): LocalDate {
 }
 
 @Composable
-private fun isOffline(): Boolean {
+internal fun isOffline(): Boolean {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(ConnectivityManager::class.java) } ?: return false
     fun disconnected() = manager.getNetworkCapabilities(manager.activeNetwork)

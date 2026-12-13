@@ -78,7 +78,7 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
         Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out?") },
-        text = { Text("This clears purchases from this phone. Synced purchases return when you sign in online.") },
+        text = { Text("Signing out clears purchases and local activities on this phone. Only synced purchases can be restored.") },
         confirmButton = { TextButton(onClick = { confirmLogout = false; onSignOut() }) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Stay signed in") } })
     if(chooseStart) AlertDialog(onDismissRequest = { chooseStart = false }, title = { Text("Start screen") },

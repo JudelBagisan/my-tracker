@@ -19,6 +19,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytracker.app.feature.expenses.LocalExpenseDataSource
 import com.mytracker.app.feature.expenses.PersonalCollectionSource
+import com.mytracker.app.feature.calendar.LocalCalendarSource
 import com.mytracker.app.feature.expenses.DeferredExpenseDataSource
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +29,11 @@ class MainActivity : ComponentActivity() {
             initializer {
                 AuthViewModel(localFactory = { uploads.storage }, processOwned = true,
                     onAccountReady = { uploads.enqueue(it, ExistingWorkPolicy.KEEP) },
+                    calendarSourceFactory = { account, local, auth ->
+                        LocalCalendarSource(account, auth as PersonalCollectionSource) {
+                            (local as AccountStorage).repository(account)
+                        }
+                    },
                     expenseSourceFactory = { account, local, auth ->
                         DeferredExpenseDataSource {
                             LocalExpenseDataSource(account, (local as AccountStorage).repository(account), auth as PersonalCollectionSource) {

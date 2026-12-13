@@ -152,3 +152,7 @@ Follow the [Home checklist](dashboard-reports.md#redmi-10c-checks). F15 is a cal
 | Pending edits, deletion, Undo, conflict review and reconnect | Pending phone test |
 | Date changes at Manila midnight and after returning to the app | Pending phone test |
 | Dark mode, landscape, large text and TalkBack | Pending phone test |
+
+## F16 and F17 — build 13
+
+Pending on the Redmi 10C. Use the [Insights and Calendar checklist](insights-calendar.md#redmi-10c-checks) to check chart values, large text, TalkBack, offline events, time zones, deletion and updating over build 12. Stay signed in to keep local activities.

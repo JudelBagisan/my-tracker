@@ -16,7 +16,7 @@ import com.mytracker.app.core.expense.PaymentMethod
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExpenseFilterSheet(state: ExpenseUiState, onDismiss: () -> Unit, apply: (ExpenseFilter) -> Unit) {
+internal fun ExpenseFilterSheet(state: ExpenseUiState, onDismiss: () -> Unit, report: Boolean = false, apply: (ExpenseFilter) -> Unit) {
     // Editing the sheet does not change the list until Apply; dismissal discards it.
     var draft by remember { mutableStateOf(state.filter) }
     var advanced by rememberSaveable { mutableStateOf(state.filter.categoryId.isNotEmpty() || state.filter.payment.isNotEmpty() ||
@@ -41,7 +41,7 @@ internal fun ExpenseFilterSheet(state: ExpenseUiState, onDismiss: () -> Unit, ap
             }
             if(draft.period == ExpensePeriod.CUSTOM) OutlinedTextField(draft.end, { draft = draft.copy(end = it.take(10)); error = null },
                 label = { Text("End date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            ChoiceField("Sort", draft.sort.name, ExpenseSort.entries.map { it.name to when(it) {
+            if (!report) ChoiceField("Sort", draft.sort.name, ExpenseSort.entries.map { it.name to when(it) {
                 ExpenseSort.NEWEST -> "Newest first"
                 ExpenseSort.OLDEST -> "Oldest first"
                 ExpenseSort.HIGHEST -> "Highest amount"

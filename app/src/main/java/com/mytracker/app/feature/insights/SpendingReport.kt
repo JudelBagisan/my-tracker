@@ -24,9 +24,11 @@ internal data class SpendingReport(
     val days: Map<LocalDate, SpendingTotal>,
     val categories: List<CategorySpending>,
     val topItems: List<ItemSpending>,
-    val biggest: ExpenseMatch?,
+    val largest: List<ExpenseMatch>,
     val comparison: Comparison?,
-)
+) {
+    val biggest get() = largest.firstOrNull()
+}
 
 private val spaces = Regex("[\\s\\p{Z}]+")
 private fun itemKey(name: String): String =
@@ -82,8 +84,8 @@ internal class PersonalSpending private constructor(
         val matches = matches(filter)
         val total = matches.summary()
         val days = matches.groupBy { it.saved.expense.date }.mapValues { it.value.summary() }.toSortedMap()
-        val biggest = matches.minWithOrNull(compareByDescending<ExpenseMatch> { it.matchingTotal.centavos }
-            .thenByDescending { it.saved.expense.date }.thenBy { it.saved.expense.id.value })
+        val largest = matches.sortedWith(compareByDescending<ExpenseMatch> { it.matchingTotal.centavos }
+            .thenByDescending { it.saved.expense.date }.thenBy { it.saved.expense.id.value }).take(5)
         val categories = mutableMapOf<String?, CategorySpending>()
         val items = mutableMapOf<String, ItemSpending>()
         for (match in matches) {
@@ -109,6 +111,29 @@ internal class PersonalSpending private constructor(
         return SpendingReport(total, days,
             categories.values.sortedWith(compareByDescending<CategorySpending> { it.centavos }.thenBy { it.name }.thenBy { it.id }),
             items.values.sortedWith(compareByDescending<ItemSpending> { it.centavos }.thenBy { it.name }),
-            biggest, comparison)
+            largest, comparison)
+    }
+}
+
+internal data class TrendBar(val start: LocalDate, val end: LocalDate, val amount: BigInteger)
+
+/** Year views use calendar months. Longer arbitrary ranges use at most 31 equal-width day groups. */
+internal fun SpendingReport.trend(filter: ExpenseFilter): List<TrendBar> {
+    if (days.isEmpty()) return emptyList()
+    val range = filter.range() ?: (days.keys.min()..days.keys.max())
+    val first = range.start
+    val last = range.endInclusive
+    val monthly = filter.period == ExpensePeriod.YEAR
+    val length = ChronoUnit.DAYS.between(first, last) + 1
+    val width = (length + 30) / 31
+    val sums = Array(if (monthly) 12 else ((length + width - 1) / width).toInt()) { BigInteger.ZERO }
+    for ((date, day) in days) {
+        val index = if (monthly) date.monthValue - 1 else (ChronoUnit.DAYS.between(first, date) / width).toInt()
+        sums[index] += day.centavos
+    }
+    return sums.mapIndexed { i, sum ->
+        val start = if (monthly) first.plusMonths(i.toLong()) else first.plusDays(i * width)
+        val end = if (monthly) start.plusMonths(1).minusDays(1) else minOf(last, start.plusDays(width - 1))
+        TrendBar(start, end, sum)
     }
 }

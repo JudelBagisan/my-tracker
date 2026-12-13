@@ -56,7 +56,7 @@ class ExpenseStorageTest {
             assertEquals(book, db.records().collections().single().id)
             assertEquals(op, db.records().pending().single().operationId)
             assertTrue(db.expenses().all().isEmpty())
-            assertEquals(4, db.openHelper.writableDatabase.version)
+            assertEquals(5, db.openHelper.writableDatabase.version)
         } finally { db.close() }
     }
 
@@ -187,6 +187,7 @@ class ExpenseStorageTest {
 
     @Test fun upgradePreservesV2() = upgradeWithPurchase(2)
     @Test fun upgradePreservesV3() = upgradeWithPurchase(3)
+    @Test fun upgradePreservesV4() = upgradeWithPurchase(4)
 
     private fun upgradeWithPurchase(version: Int) = runBlocking {
         val account=id(); val book=id(); val expense=id(); val item=id(); val operation=id()
@@ -223,7 +224,7 @@ class ExpenseStorageTest {
                 val tombstone=db.expenses().expense(expense)!!
                 assertNotNull(tombstone.deletedAt); assertEquals(5L,tombstone.serverRevision)
                 assertEquals(item,db.expenses().items(expense).single().id)
-                assertTrue(db.expenses().all().isEmpty()); assertEquals(4,db.openHelper.writableDatabase.version)
+                assertTrue(db.expenses().all().isEmpty()); assertEquals(5,db.openHelper.writableDatabase.version)
             } finally { db.close() }
         } finally { storage.close(); scope.cancel() }
     }

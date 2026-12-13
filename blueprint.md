@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 12 covers the Home dashboard and spending report calculations. See [calculation rules and phone checks](docs/dashboard-reports.md) and [progress](docs/progress.md). F16 will add the Insights interface.
+Build 13 adds Insights and local calendar activities. See [usage and phone checks](docs/insights-calendar.md) and [progress](docs/progress.md). Activity sync begins in F18.
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F14 and F15.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F16 and F17.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -438,7 +438,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F16 — Insights interface
 
-- Status: pending
+- Status: awaiting_device_check
+- [Insights](docs/insights-calendar.md) includes period navigation, filters, an accessible trend, category totals, ranked purchases and top items.
 - Depends on: F15.
 - Scope: spending trend, category breakdown, largest expenses, period selector, accessible chart labels, and equivalent table/list summaries.
 - Acceptance: charts agree with report values; filters remain visible; screen is usable with large text and without relying only on color.
@@ -446,7 +447,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F17 — Activity storage and local editing
 
-- Status: pending
+- Status: awaiting_device_check
+- [Personal calendar](docs/insights-calendar.md) includes local editing, date and time zone validation, Room v5, an activity outbox and owner-only cloud reads. Confirmed sign-out discards unsynced activities.
 - Depends on: F05, F13.
 - Scope: activity schema/RLS, Room models, date/time/all-day validation, and local add/detail/edit/delete/status screens.
 - Acceptance: timed/all-day events survive restart; invalid end times are rejected; dates/timezones round-trip correctly; changes enter the outbox.

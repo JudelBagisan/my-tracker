@@ -2,7 +2,16 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F14 dashboard implemented and F15 calculations added.** Build 12 retains two-way sync and conflict review. Phone acceptance remains unreported for F05–F09, the redesign and F11–F14. The user accepted the core shell and authentication sequence through F03.
+**F16 Insights and F17 personal activities implemented.** Physical checks after F03 are still outstanding. The user accepted the core shell and authentication sequence through F03.
+
+## F16 and F17 · Build 13
+
+- Used UI/UX Pro Max, Kotlin Patterns, Coroutines/Flow, Supabase and Supabase Postgres Best Practices. See the [usage notes and phone checklist](insights-calendar.md).
+- Insights uses the existing personal-book rules. Exact amounts feed the trend, accessible values, category breakdown and five largest purchases. A compact header keeps the period and filters available while scrolling.
+- Calendar supports add, detail, edit, status and confirmed deletion. Room v5 stores floating dates or instants with a time zone. A separate transactional outbox keeps activity operations away from the expense uploader. Signing out with unsynced changes requires explicit discard.
+- Applied `20261213031416_activity_storage.sql` to the development project. Hosted and local normalized SQL MD5 match at `da7120aeb64e4ac07970e529d87b3740`. Local and hosted rollback checks passed for time validation, calendar identity, direct write denial, owner isolation, revisions and tombstones. Seven anonymous API requests returned 401. The disposable PostgreSQL run also passed expense concurrency tests.
+- The Supabase advisors reported no new activity security issues. Existing findings include leaked password protection being disabled and the private expense changes table having no client policies. Calendar indexes are new and have little traffic.
+- **84 Android tests passed**, none failed, errored or skipped. Lint reported zero errors and 36 warnings. Room tests cover upgrades from versions 1–4, restart, sign-out and account isolation. Inspected synthetic screenshots in light and large-text dark themes. The time-zone search dialog timed out in the new UI test, so search now has a dedicated screen. The same date, time, Tokyo search, edit and deletion sequence passed. Final log in `.tools/calendar-picker.log`. No Android device was connected.
 
 ## F14 and F15 dashboard and spending reports
 
@@ -84,10 +93,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-12.apk`, version `0.1.12-dev`, code 12, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `e0e379cd451e1d8b687cddd45b1a7e263f51b67a9bc250b7b0e56817cd915b1c`.
+- Latest verified APK is `dist/my-tracker-dev-13.apk`, version `0.1.13-dev`, code 13, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `13116b727308bdf9d7e6fd6aa4e155ab4d552befd5b8875c71f72cb6923c06d0`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 12 adds the Home dashboard and spending calculations. Only uploaded copies can be restored after signing out. The Insights interface, calendar records and sharing remain pending.
+- Build 13 adds Insights and a personal calendar. Only uploaded purchases can be restored after signing out. Calendar sync, reminders and sharing remain pending.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -111,7 +120,7 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 12 on the Redmi 10C](dashboard-reports.md#redmi-10c-checks). The next feature is F16, the Insights interface. Use the same PersonalSpending report for charts and accessible lists. Keep the selected period and filters visible.
+Review [build 13 on the Redmi 10C](insights-calendar.md#redmi-10c-checks). Next is F18, activity synchronization. Preserve queued offline creates, edits, status changes and deletes. Use idempotent operations, ordered pulls and revision checks. Keep reminder settings separate. F19 follows with day and week views.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 

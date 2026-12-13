@@ -18,6 +18,7 @@ if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url ?? '') || !key?.startsWith(
 
 for (const endpoint of [
   '/rest/v1/profiles?select=id',
+  '/rest/v1/activities?select=id',
   '/rest/v1/collections?select=id',
   '/rest/v1/memberships?select=collection_id',
   '/rest/v1/rpc/initialize_personal_collections',

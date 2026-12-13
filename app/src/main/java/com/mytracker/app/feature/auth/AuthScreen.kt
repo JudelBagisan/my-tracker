@@ -83,6 +83,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
                 retryUpload = { state.session.userId?.let(retry) },
                 onStartDestinationChange = viewModel::setStartDestination,
                 expenses = viewModel.expenses,
+                calendar = viewModel.calendar,
             )
         }
         else -> AuthScreen(state, viewModel::navigate, viewModel::submit, viewModel::signOut)
@@ -91,7 +92,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
         AlertDialog(
             onDismissRequest = viewModel::cancelSignOut,
             title = { Text("Unsynced changes on this phone") },
-            text = { Text("${state.logoutPendingCount} changes are pending. Signing out clears this phone’s purchases and discards pending changes. Only synced purchases can be downloaded again.") },
+            text = { Text("${state.logoutPendingCount} pending changes. Signing out deletes local activities and unsynced purchases. Only synced purchases can be restored.") },
             confirmButton = { TextButton(onClick = viewModel::discardPendingAndSignOut, enabled = !state.busy) { Text("Discard and sign out") } },
             dismissButton = { TextButton(onClick = viewModel::cancelSignOut, enabled = !state.busy) { Text("Stay signed in") } },
         )

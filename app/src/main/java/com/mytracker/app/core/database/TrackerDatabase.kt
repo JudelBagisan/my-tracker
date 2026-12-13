@@ -82,7 +82,7 @@ internal abstract class TrackerDao {
     @Query("DELETE FROM collections") abstract suspend fun clearCollections()
     // Keep purchases available offline after an unexpected session loss.
     // Keep them locked to their own account on session loss. Explicit logout still clears all.
-    @Query("DELETE FROM collections WHERE id NOT IN (SELECT recordId FROM outbox) AND id NOT IN (SELECT bookId FROM expenses)")
+    @Query("DELETE FROM collections WHERE id NOT IN (SELECT recordId FROM outbox) AND id NOT IN (SELECT bookId FROM expenses) AND id NOT IN (SELECT calendarId FROM activities)")
     abstract suspend fun clearSyncedCollections()
 
     @Transaction
@@ -109,9 +109,11 @@ internal data class CursorRow(@PrimaryKey val bookId: String, val position: Long
 internal data class ConflictRow(@PrimaryKey val expenseId: String, val revision: Long, val snapshot: String)
 
 @Database(entities = [LocalCollection::class, PendingOperation::class, CategoryRow::class, ExpenseRow::class,
-    ItemRow::class, CursorRow::class, ConflictRow::class], version = 4, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
+    ItemRow::class, CursorRow::class, ConflictRow::class, ActivityRow::class, ActivityOperation::class], version = 5, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5)])
 internal abstract class TrackerDatabase : RoomDatabase() {
+    abstract fun activities(): ActivityDao
     abstract fun records(): TrackerDao
     abstract fun expenses(): ExpenseDao
 }

@@ -16,6 +16,8 @@ async function main() {
       grant usage on schema auth to authenticated;`)
     for (const name of fs.readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).sort())
       await admin.query(fs.readFileSync('supabase/migrations/'+name,'utf8'))
+    await admin.query(fs.readFileSync('supabase/tests/activity_storage.sql','utf8'))
+    console.log('PASS activity model and isolation')
     const user = randomUUID()
     await admin.query('insert into auth.users(id) values ($1)',[user])
     for (const client of [a,b]) {

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.mytracker.app.core.database.LocalDataController
 import com.mytracker.app.core.database.LocalDataState
 import com.mytracker.app.feature.expenses.ExpenseController
+import com.mytracker.app.feature.calendar.CalendarController
+import com.mytracker.app.feature.calendar.CalendarSource
 import com.mytracker.app.feature.expenses.ExpenseDataSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,7 @@ class AuthViewModel(
     localFactory: (CoroutineScope) -> LocalDataController,
     private val expenseSourceFactory: ((String, LocalDataController, AuthRepository) -> ExpenseDataSource)? = null,
     private val processOwned: Boolean = false,
+    private val calendarSourceFactory: ((String, LocalDataController, AuthRepository) -> CalendarSource)? = null,
     private val onAccountReady: (String) -> Unit = {},
     repositoryFactory: (CoroutineScope) -> AuthRepository,
 ) : ViewModel() {
@@ -45,6 +48,7 @@ class AuthViewModel(
     private var pendingLinks = 0
     private var logoutInProgress = false
     val expenses = ExpenseController(viewModelScope)
+    val calendar = CalendarController(viewModelScope)
     private var expenseAccount: String? = null
 
     private fun bindExpenses() {
@@ -55,6 +59,7 @@ class AuthViewModel(
         }
         if (account == expenseAccount) return
         expenseAccount = account
+        calendar.bind(account?.let { calendarSourceFactory?.invoke(it, localData, repository) })
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
         if (account != null) onAccountReady(account)
     }

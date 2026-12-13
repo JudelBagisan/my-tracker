@@ -24,6 +24,30 @@ class SpendingReportTest {
     private fun spending(rows: List<SavedExpense>) = requireNotNull(PersonalSpending.from("owner", listOf(book), rows))
     private fun amount(value: Long) = BigInteger.valueOf(value)
 
+    @Test fun trendAndRanking() {
+        val rows = (1..8).map { row("2024-02-29", it * 10L) } + row("2026-12-31", 32)
+        val source = spending(rows)
+        val month = ExpenseFilter(ExpensePeriod.MONTH, "2024-02-29")
+        val report = source.report(month)
+        val bars = report.trend(month)
+        assertEquals(29, bars.size)
+        assertEquals(amount(0), bars.first().amount)
+        assertEquals(amount(360), bars.last().amount)
+        assertEquals(listOf(80L,70L,60L,50L,40L), report.largest.map { it.matchingTotal.centavos })
+        val year = month.copy(period = ExpensePeriod.YEAR)
+        assertEquals(12, source.report(year).trend(year).size)
+        assertEquals(amount(360), source.report(year).trend(year)[1].amount)
+        for (filter in listOf(ExpenseFilter(), ExpenseFilter(ExpensePeriod.CUSTOM, "0001-01-01", "9999-12-31"))) {
+            val trend = source.report(filter).trend(filter)
+            assertTrue(trend.size <= 31)
+            assertEquals(amount(392), trend.sumOf { it.amount })
+            assertTrue(trend.zipWithNext().all { (a, b) -> a.end.plusDays(1) == b.start })
+        }
+        assertEquals("2024-03-01", month.shift(1)?.anchor)
+        assertNull(month.copy(anchor = "0001-01-01").shift(-1))
+        assertTrue(spending(emptyList()).report(month).trend(month).isEmpty())
+    }
+
     @Test fun fullPeriodAcrossPages() {
         val rows = (1..41).map { row("2026-01-01", it * 100L, pending = it == 2) } +
             listOf(row("2025-12-31", 700), row("2026-01-31", 125), row("2026-02-01", 400))

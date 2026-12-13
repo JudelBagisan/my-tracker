@@ -192,6 +192,17 @@ class AccountStorage(
             }
         }
 
+        internal suspend fun calendarEvents(calendarId: String) = access { session ->
+            val calendar = checkNotNull(session.database.records().collection(calendarId))
+            require(calendar.kind == "calendar" && calendar.ownerId == session.accountId)
+            session.database.activities().list(calendarId)
+        }
+
+        internal suspend fun saveActivity(row: ActivityRow, operationId: String, delete: Boolean = false) =
+            access { it.database.writeActivity(it.accountId, row, operationId, delete) }
+
+        internal suspend fun activityQueue() = access { it.database.activities().pending() }
+
         suspend fun expenses(): List<Expense> = access { session ->
             session.database.withTransaction {
                 val dao = session.database.expenses()
@@ -306,7 +317,7 @@ class AccountStorage(
                 val session = active
                 check(session?.accountId == accountId) { "Account storage is unavailable; retry before signing out" }
                 val dao = checkNotNull(session).database.records()
-                val count = dao.pendingCount()
+                val count = dao.pendingCount() + session.database.activities().pendingCount()
                 if (count > 0 && !discardPending) return@withLock count
                 cleanupHooks.forEach { it.cancelAccountWork(accountId) }
                 dao.clearAccount()

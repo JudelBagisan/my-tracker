@@ -22,6 +22,9 @@ import com.mytracker.app.core.sync.UploadPhase
 import com.mytracker.app.core.sync.UploadState
 import com.mytracker.app.core.expense.*
 import com.mytracker.app.feature.home.HomeScreen
+import com.mytracker.app.feature.insights.*
+import com.mytracker.app.feature.calendar.*
+import com.mytracker.app.core.database.ActivityRow
 import com.mytracker.app.feature.home.dashboard
 import com.mytracker.app.feature.home.Dashboard
 import com.mytracker.app.feature.shell.SettingsScreen
@@ -57,6 +60,92 @@ class VisualRedesignTest {
             SavedExpense(Expense(ExpenseId(id()), ExpenseId(book.id), date.minusDays(i.toLong()), listOf(item)), i == 0, book.ownerId)
         }
         return requireNotNull(dashboard(book.ownerId, ExpenseUiState(books = listOf(book), saved = rows), date))
+    }
+
+    @Test fun reportViews() {
+        val data = homeData()
+        val filter = ExpenseFilter(ExpensePeriod.MONTH, data.date.toString())
+        val report = requireNotNull(PersonalSpending.from(data.book.ownerId, listOf(data.book), data.recent)).report(filter)
+        var large by mutableStateOf(false)
+        var next = ""
+        var filters = false
+        compose.setContent {
+            MyTrackerTheme(darkTheme = large) {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, if (large) 1.6f else 1f)) {
+                    Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        InsightsContent(report, filter, "Personal", Modifier.fillMaxSize(), "",
+                            { filters = true }, { next = it.anchor }, {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("₱3,231.50").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Next period").performClick()
+        compose.onNodeWithContentDescription("Report filters").performClick()
+        compose.runOnIdle { assertTrue(filters); assertEquals("2027-01-01", next) }
+        capture("insights")
+        compose.onNodeWithText("Show values").performScrollTo().performClick()
+        compose.onNodeWithText("Dec 1, 2026").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Hide values").performScrollTo().performClick()
+        compose.runOnIdle { large = true }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("By category"))
+        compose.onNodeWithText("Bills").performScrollTo().assertIsDisplayed()
+        capture("insights-large")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("1. Electricity"))
+        compose.onNodeWithText("1. Electricity").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Report filters").assertIsDisplayed()
+        compose.onNodeWithText("Personal").assertIsDisplayed()
+        capture("insights-ranked")
+    }
+
+    @Test fun activityViews() {
+        val controller = CalendarController(scope)
+        val calendar = LocalCollection(id(), id(), "calendar", "Personal", 1)
+        val rows = mutableListOf<ActivityRow>()
+        controller.bind(object : CalendarSource {
+            override suspend fun calendar() = calendar
+            override suspend fun list(calendarId: String) = rows.toList()
+            override suspend fun write(event: ActivityRow, operationId: String, delete: Boolean) {
+                rows.removeAll { it.id == event.id }
+                if (!delete) rows.add(event)
+            }
+        })
+        compose.setContent {
+            MyTrackerTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    CalendarScreen(controller, Modifier.fillMaxSize())
+                }
+            }
+        }
+        compose.onNodeWithText("Add activity").performClick()
+        compose.onNodeWithText("Activity title").performTextInput("Dentist")
+        capture("calendar-editor")
+        compose.onNodeWithText("Start date").performClick()
+        compose.onNodeWithText("Use date").performClick()
+        compose.onNodeWithText("Start time").performClick()
+        compose.onNodeWithText("Use time").performClick()
+        compose.onNodeWithText("Time zone").performClick()
+        compose.onNodeWithText("Search city or zone").performTextInput("Tokyo")
+        compose.onNodeWithText("Asia/Tokyo").performClick()
+        compose.onNodeWithText("Asia/Tokyo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("All day").performClick()
+        compose.onNodeWithText("Save activity").performScrollTo().performClick()
+        compose.onNodeWithText("All day").assertIsDisplayed()
+        compose.onNodeWithText("Edit activity").performClick()
+        compose.onNodeWithText("Scheduled").performClick()
+        compose.onNodeWithText("Completed").performClick()
+        compose.onNodeWithText("Save activity").performScrollTo().performClick()
+        compose.onNodeWithText("Completed").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to calendar").performClick()
+        capture("calendar-list")
+        compose.onNodeWithText("Dentist").performClick()
+        compose.onNodeWithText("Delete activity").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Delete activity").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("No activities yet").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(rows.isEmpty()) }
     }
 
     @Test fun dashboardActions() {

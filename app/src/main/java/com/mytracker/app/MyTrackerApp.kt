@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mytracker.app.core.designsystem.TrackerSpacing
 import com.mytracker.app.feature.home.HomeRoute
+import com.mytracker.app.feature.calendar.CalendarController
+import com.mytracker.app.feature.calendar.CalendarScreen
+import com.mytracker.app.feature.insights.InsightsScreen
 import com.mytracker.app.feature.shell.FeaturePlaceholder
 import com.mytracker.app.feature.shell.SettingsScreen
 import com.mytracker.app.feature.expenses.ExpenseController
@@ -58,6 +61,7 @@ fun MyTrackerApp(
     accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
     startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit,
     expenses: ExpenseController,
+    calendar: CalendarController,
     upload: UploadState, retryUpload: () -> Unit,
 ) {
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
@@ -153,6 +157,9 @@ fun MyTrackerApp(
                     )
                     destination == AppDestination.Expenses -> ExpenseScreen(expenses,
                         Modifier.widthIn(max = 720.dp).fillMaxSize(), pendingCount, upload, retryUpload)
+                    destination == AppDestination.Calendar -> CalendarScreen(calendar, Modifier.widthIn(max = 720.dp).fillMaxSize())
+                    destination == AppDestination.Insights -> InsightsScreen(accountId, expenses, upload, pendingCount,
+                        retryUpload, Modifier.widthIn(max = 720.dp).fillMaxSize())
                     else -> FeaturePlaceholder(destination, contentModifier)
                 }
             }

@@ -152,6 +152,12 @@
 - No new Supabase report endpoint or local schema change is needed. Continue treating a missing or ambiguous book as unavailable. Explicit membership and personal-book metadata will be needed for shared reporting.
 - Keep the existing green Material 3 theme. Show a prominent monthly amount, a separate Today link, one add or resume action and four recent purchases. Display the sync state and distinguish queued changes from purchase counts. Keep charts and activities for their own features.
 
+## F16 and F17 · December 13, 2026
+
+- Insights reuses the full personal spending report. Charts and their value lists use the same centavo sums, with bounded grouping for long ranges.
+- Calendar dates float for all-day entries. Timed events store instants and the selected time zone. A new ambiguous or skipped daylight-saving time requires correction.
+- Room v5 keeps activity operations separate from the expense worker. They count towards sign-out data loss. The hosted schema initially grants owner reads only. F18 adds sync. See [behavior and checks](insights-calendar.md).
+
 ## Toolchain reference links
 
 - [AGP 8.13 compatibility and 8.13.2](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
