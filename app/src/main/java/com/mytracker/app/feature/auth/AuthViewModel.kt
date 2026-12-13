@@ -47,6 +47,9 @@ class AuthViewModel(
     private var pendingOperations = 0
     private var pendingLinks = 0
     private var logoutInProgress = false
+    internal val shared = com.mytracker.app.feature.shared.SharedController(viewModelScope) { account, name, args ->
+        (repository as SupabaseAuthRepository).sharedRpc(account, name, args)
+    }
     val expenses = ExpenseController(viewModelScope)
     val calendar = CalendarController(viewModelScope)
     private var expenseAccount: String? = null
@@ -59,6 +62,7 @@ class AuthViewModel(
         }
         if (account == expenseAccount) return
         expenseAccount = account
+        shared.bind(account)
         calendar.bind(account?.let { calendarSourceFactory?.invoke(it, localData, repository) })
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
         if (account != null) onAccountReady(account)

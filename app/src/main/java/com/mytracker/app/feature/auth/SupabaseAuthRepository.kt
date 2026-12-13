@@ -83,6 +83,13 @@ class SupabaseAuthRepository(
             !active.refreshFailed && auth.currentUserOrNull()?.id == account
     }
 
+    internal suspend fun sharedRpc(account: String, name: String, args: JsonObject): JsonElement {
+        check(canUpload(account))
+        val data = checkNotNull(client).postgrest.rpc(name, args).data
+        check(canUpload(account))
+        return if (data.isBlank()) JsonNull else Json.parseToJsonElement(data)
+    }
+
     override suspend fun apply(account: String, operation: String, payload: JsonObject): JsonObject {
         check(canUpload(account))
         val arguments = buildJsonObject { put("p_operation", operation); put("p_change", payload) }

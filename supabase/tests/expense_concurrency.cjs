@@ -22,6 +22,8 @@ async function main() {
     console.log('PASS activity history, replay and isolation')
     await admin.query(fs.readFileSync('supabase/tests/membership_invitations.sql','utf8'))
     console.log('PASS invitation lifecycle, isolation and audit')
+    await admin.query(fs.readFileSync('supabase/tests/collaborative_access.sql','utf8'))
+    console.log('PASS shared access matrix, isolation and revocation')
     const user = randomUUID()
     await admin.query('insert into auth.users(id) values ($1)',[user])
     for (const client of [a,b]) {
@@ -81,7 +83,9 @@ async function main() {
     assert.ok((await history(a, 3))[0].activity.deleted_at)
     assert.deepEqual(await history(a), await history(b))
     console.log('PASS concurrent calendar writes, lost receipt, cancellation and removal')
-    const { invite } = (await a.query("select public.create_invitation($1,'editor') as invite", [book])).rows[0]
+    const sharedBook = randomUUID()
+    await a.query("select public.create_shared_collection($1,'expense_book','Race')", [sharedBook])
+    const { invite } = (await a.query("select public.create_invitation($1,'editor') as invite", [sharedBook])).rows[0]
     const actors = [randomUUID(), randomUUID()]
     await admin.query('insert into auth.users(id) values ($1),($2)', actors)
     for (const [i, client] of [a,b].entries()) {
@@ -92,11 +96,25 @@ async function main() {
     assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
     assert.equal(results.find(r => r.status === 'rejected').reason.code, '22023')
     const winner = actors[results.findIndex(r => r.status === 'fulfilled')]
-    assert.deepEqual((await admin.query("select user_id from public.memberships where collection_id=$1 and role<>'owner'", [book])).rows,
+    assert.deepEqual((await admin.query("select user_id from public.memberships where collection_id=$1 and role<>'owner'", [sharedBook])).rows,
       [{user_id:winner}])
     assert.deepEqual((await admin.query("select actor_id from app_private.membership_audit where invitation_id=$1 and action='accepted'", [invite.id])).rows,
       [{actor_id:winner}])
     console.log('PASS concurrent acceptance admits exactly one member')
+    // The editor waits on an uncommitted removal. Once the lock is released it must recheck the role.
+    const editor = [a,b][actors.indexOf(winner)]
+    await admin.query('begin')
+    await admin.query('set local role authenticated')
+    await admin.query('select public.remove_member($1,$2)', [sharedBook,winner])
+    const pendingEdit = editor.query('select public.apply_expense($1,$2)', [randomUUID(), {...change(), book_id:sharedBook}])
+    const denied = assert.rejects(pendingEdit, {code:'42501'})
+    const lockCheck = await admin.query('select $1::int = any(pg_blocking_pids($2)) as waiting from pg_sleep(0.15)',
+      [admin.processID,editor.processID])
+    assert.equal(lockCheck.rows[0].waiting, true)
+    await admin.query('commit')
+    await denied
+    assert.equal((await admin.query('select id from public.expenses where book_id=$1',[sharedBook])).rowCount, 0)
+    console.log('PASS removed editor cannot write after owner commits revocation')
     console.log('Passed concurrent commit ordering, cursor visibility, stale writes and duplicate requests.')
   } finally { await Promise.allSettled([a.end(),b.end(),admin.end()]) }
 }

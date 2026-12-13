@@ -17,6 +17,8 @@ if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url ?? '') || !key?.startsWith(
 }
 
 const membershipChecks = {
+  '/rest/v1/rpc/shared_collections': {},
+  '/rest/v1/rpc/create_shared_collection': { p_id: null, p_kind: null, p_name: null },
   '/rest/v1/rpc/create_invitation': { p_collection: null, p_role: null, p_days: 7 },
   '/rest/v1/rpc/accept_invitation': { p_token: null },
   '/rest/v1/rpc/revoke_invitation': { p_collection: null, p_invitation: null },
@@ -29,6 +31,9 @@ const membershipChecks = {
 for (const endpoint of [
   ...Object.keys(membershipChecks),
   '/rest/v1/profiles?select=id',
+  '/rest/v1/expenses?select=id',
+  '/rest/v1/expense_items?select=id',
+  '/rest/v1/expense_categories?select=id',
   '/rest/v1/activities?select=id',
   '/rest/v1/collections?select=id',
   '/rest/v1/memberships?select=collection_id',

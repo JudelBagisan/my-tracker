@@ -356,6 +356,44 @@ class VisualRedesignTest {
         capture("expense-form")
     }
 
+    @Test fun sharedViewerAndOwner() {
+        val data = com.mytracker.app.feature.shared.SharedFixture()
+        val controller = com.mytracker.app.feature.shared.SharedController(scope, data.rpc)
+        controller.bind(data.account)
+        // The IO result is dispatched onto Robolectric's paused main looper.
+        fun awaitState(ready: () -> Boolean) {
+            compose.waitUntil(10000) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                ready()
+            }
+            compose.waitForIdle()
+        }
+        compose.setContent {
+            MyTrackerTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize()) {
+                    com.mytracker.app.feature.shared.SharedScreen(data.account, controller, Modifier.fillMaxSize())
+                }
+            }
+        }
+        awaitState { controller.state.value.ready }
+        compose.onNodeWithText("Weekend trip").performClick()
+        awaitState { controller.state.value.records.isNotEmpty() }
+        compose.onNodeWithText("Read only").assertIsDisplayed()
+        compose.onAllNodesWithText("₱311.00").assertCountEquals(2)
+        compose.onNodeWithText("Lunch").performClick()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithText("Delete").assertDoesNotExist()
+        capture("shared-viewer")
+        data.role = "owner"
+        compose.onNodeWithContentDescription("Refresh").performClick()
+        awaitState { controller.state.value.selected?.role?.name == "OWNER" }
+        compose.onNodeWithText("Add").assertIsDisplayed()
+        capture("shared-owner")
+        compose.onNodeWithText("Members").performClick()
+        awaitState { controller.state.value.managing }
+        compose.onNodeWithText("Invite someone").assertIsDisplayed()
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val directory=File("build/ui-review").apply { mkdirs() }

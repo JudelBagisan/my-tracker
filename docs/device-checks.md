@@ -168,3 +168,7 @@ Pending on the Redmi 10C. Use the [month, year, Home and reminder checklist](cal
 ## F22 and F23 — build 16
 
 Pending on the Redmi 10C. Use the [recovery checklist](reminder-recovery-membership.md#redmi-10c-checks) for restart, permission changes, repeat launches and synced edits. F23 has server tests only. Sharing controls arrive in F25.
+
+## F24 and F25 — build 17
+
+Server role checks passed. Run the [two-account checklist](shared-collections.md#two-account-phone-checks) on Android. No phone results are recorded yet.

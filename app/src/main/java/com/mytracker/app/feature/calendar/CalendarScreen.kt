@@ -158,8 +158,8 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventFields(draft: EventDraft, change: ((EventDraft) -> EventDraft) -> Unit, enabled: Boolean,
-    chooseZone: () -> Unit) {
+internal fun EventFields(draft: EventDraft, change: ((EventDraft) -> EventDraft) -> Unit, enabled: Boolean,
+    allowReminders: Boolean = true, chooseZone: () -> Unit) {
     var picker by rememberSaveable { mutableStateOf("") }
     var more by rememberSaveable { mutableStateOf(draft.notes.isNotEmpty() || draft.location.isNotEmpty()) }
     val width = Modifier.fillMaxWidth()
@@ -182,7 +182,7 @@ private fun EventFields(draft: EventDraft, change: ((EventDraft) -> EventDraft) 
                 PickerButton("Time zone", draft.zone, enabled, chooseZone)
             }
         }
-        if (draft.status == EventStatus.SCHEDULED) ReminderControls(draft, change, enabled)
+        if (allowReminders && draft.status == EventStatus.SCHEDULED) ReminderControls(draft, change, enabled)
         TextButton(onClick = { more = !more }) {
             ActionLabel(if (more) R.drawable.ic_close else R.drawable.ic_add, "Location and notes")
         }
@@ -227,7 +227,7 @@ private fun EventFields(draft: EventDraft, change: ((EventDraft) -> EventDraft) 
 }
 
 @Composable
-private fun ZonePicker(modifier: Modifier, close: () -> Unit, select: (String) -> Unit) {
+internal fun ZonePicker(modifier: Modifier, close: () -> Unit, select: (String) -> Unit) {
     BackHandler(onBack = close)
     var query by rememberSaveable { mutableStateOf("") }
     val zones = remember { ZoneId.getAvailableZoneIds().filter { '/' in it || it == "UTC" }.sorted() }

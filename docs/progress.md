@@ -2,7 +2,14 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F22 reminder recovery implemented and F23 membership APIs deployed.** Physical checks after F03 remain unconfirmed. See [recovery and invitation notes](reminder-recovery-membership.md).
+**F24 collaborative authorization deployed and F25 Shared tab implemented.** The [two-account phone checks](shared-collections.md#two-account-phone-checks) remain pending.
+
+## F24 and F25 · Build 17
+
+- Used Kotlin Patterns, Kotlin Coroutines/Flow, UI/UX Pro Max, Supabase and Supabase Postgres Best Practices. The Shared tab loads one online collection into account-scoped memory. Create an expense book or calendar, join by code, grant or change access, record expenses and activities, and expand a record for attribution. Viewers see read-only screens. Personal Room data and totals stay separate.
+- Applied `20261213093848_collaborative_access.sql` to the development project. Normalized local and hosted migration MD5 matched at `9b60e3ea15ae0ccd60c55e0fb19c45e4`. A local policy recursion failure led to a private lookup of the caller's memberships before deployment. Local and hosted rollback tests passed for roles, category and item visibility, totals, history, attribution, stale revisions, invitations and revocation. Two local clients tested concurrent acceptance and an editor write waiting on removal. All 21 anonymous API checks returned 401.
+- The security advisor reports the existing disabled leaked-password protection. The performance advisor lists three unused indexes. No real invitation was issued. Shared records retain author IDs after a collaborator leaves.
+- **113 Android tests passed**, zero failures, errors or skips. Lint reported zero errors and 36 warnings. Verified the APK signature and checksum. The initial viewer screen test timed out with the Robolectric main looper paused. Reviewed both role renders under `app/build/ui-review/shared-*.png`. The final run is recorded in `.tools/shared17-final.log`. No physical phone was attached. Authenticated end-to-end checks with two real app accounts remain pending.
 
 ## F22 and F23 · Build 16
 
@@ -118,10 +125,10 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-16.apk`, version `0.1.16-dev`, code 16, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `5cea8b143cd93404bf35c8f8eb36d69a8aa3f63adfb4d2ba40f6e2bc8cdd6173`.
+- Latest verified APK is `dist/my-tracker-dev-17.apk`, version `0.1.17-dev`, code 17, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `0131676a6f86bc868ebc46bc359716983be4d3e208c39fc9808540392f5e3c41`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
-- Build 16 restores local alerts after system and schedule changes. Synced records can be restored on sign-in. Reminders are cleared on logout.
+- Build 17 adds separate online shared collections. Synced records can be restored on sign-in. Reminders are cleared on logout.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
 
 ## F04 delivered and deployed
@@ -145,11 +152,11 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 16 on the Redmi 10C](reminder-recovery-membership.md#redmi-10c-checks). Next are F24 collaborative authorization and F25 shared screens. Update the F23 owner-only read assertion as part of the F24 role tests.
+Review [build 17 using two accounts](shared-collections.md#two-account-phone-checks). Next are F26 offline shared edits and revocation handling, followed by F27 CSV export.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **17 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **18 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

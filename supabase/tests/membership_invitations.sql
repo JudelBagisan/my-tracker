@@ -15,6 +15,9 @@ begin
     select * into strict actors from pg_temp.invite_actors;
     perform set_config('request.jwt.claims',jsonb_build_object('sub',actors.a,'role','authenticated')::text,true);
     select id into strict target from public.initialize_personal_collections() where kind='calendar';
+    begin perform public.create_invitation(target,'editor'); raise exception 'Personal invitation';
+    exception when invalid_parameter_value then null; end;
+    target:=public.create_shared_collection(gen_random_uuid(),'calendar','Calendar');
     select id into strict book from public.collections where kind='expense_book';
     begin perform public.create_invitation(target,'owner'); raise exception 'Owner invitation';
     exception when invalid_parameter_value then null; end;
@@ -60,8 +63,7 @@ begin
     exception when insufficient_privilege then null; end;
     begin perform 1 from app_private.membership_audit; raise exception 'Direct audit access';
     exception when insufficient_privilege then null; end;
-    begin perform public.pull_activities(target,0,10); raise exception 'Premature access to calendar';
-    exception when insufficient_privilege then null; end;
+    if public.pull_activities(target,0,10)<>'[]'::jsonb then raise exception 'Expected an empty calendar'; end if;
     perform set_config('request.jwt.claims',jsonb_build_object('sub',actors.c,'role','authenticated')::text,true);
     begin perform public.accept_invitation(editor->>'token'); raise exception 'Reused token';
     exception when invalid_parameter_value then null; end;

@@ -28,7 +28,7 @@ These Android 13 checks are pending. Use disposable activities and record the ex
 
 ## Invitation API for developers
 
-F23 is deployed to the development database. F24 will grant collection access by role. F25 will add the sharing screens. Current expense and calendar access remains owner-only. No messages are sent.
+Build 17 adds [online sharing](shared-collections.md) and role-based access. Only explicitly shared books and calendars support invitations. No messages are sent automatically.
 
 Call the public RPCs with a signed-in user's session. Only acceptance is available to a non-owner. The server derives the acting account from the session.
 

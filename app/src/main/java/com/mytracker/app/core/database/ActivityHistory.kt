@@ -14,7 +14,7 @@ private suspend fun TrackerDatabase.calendar(owner: String, id: String) {
     require(row.ownerId == owner && row.kind == "calendar")
 }
 
-private fun JsonObject.readEvent(calendar: String): ActivityRow {
+internal fun JsonObject.readEvent(calendar: String): ActivityRow {
     fun field(name: String) = getValue(name).jsonPrimitive
     fun text(name: String) = requireNotNull(field(name).contentOrNull)
     fun millis(name: String) = field(name).contentOrNull?.let { OffsetDateTime.parse(it).toInstant().toEpochMilli() }

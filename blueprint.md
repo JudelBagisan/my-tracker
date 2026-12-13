@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 16 adds reminder recovery. The invitation and membership API is deployed. See [usage and phone checks](docs/reminder-recovery-membership.md) and [progress](docs/progress.md).
+Build 17 adds collaborative authorization and online sharing. See [shared collections](docs/shared-collections.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F22 and F23.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F24 and F25.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -510,7 +510,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F24 — Collaborative authorization
 
-- Status: pending
+- Status: done
+- [Shared access](docs/shared-collections.md) passed local and hosted role tests. Personal collections remain private.
 - Depends on: F23, F15.
 - Scope: extend collection, expense-item, category, activity, history, and report policies for owner/editor/viewer roles.
 - Acceptance: role matrix tests cover read/create/update/delete; unrelated users and viewers cannot write; reports and child records do not leak; membership policies do not recurse.
@@ -518,7 +519,8 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F25 — Shared screens and permission-aware controls
 
-- Status: pending
+- Status: awaiting_device_check
+- [Two-account checks](docs/shared-collections.md#two-account-phone-checks) cover online shared books, calendars, code redemption, attribution and access changes.
 - Depends on: F24, F20.
 - Scope: Shared tab, book/calendar selector, create/share controls, invitation acceptance, member management, role indicators, and creator/editor attribution.
 - Acceptance: two accounts can join a collection and edit authorized records; viewers get a clear read-only UI; personal and shared totals stay distinct.

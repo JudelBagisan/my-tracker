@@ -50,7 +50,8 @@ import com.mytracker.app.feature.calendar.CalendarScreen
 import com.mytracker.app.feature.calendar.CalendarRequests
 import com.mytracker.app.feature.calendar.UpcomingActivities
 import com.mytracker.app.feature.insights.InsightsScreen
-import com.mytracker.app.feature.shell.FeaturePlaceholder
+import com.mytracker.app.feature.shared.SharedController
+import com.mytracker.app.feature.shared.SharedScreen
 import com.mytracker.app.feature.shell.SettingsScreen
 import com.mytracker.app.feature.expenses.ExpenseController
 import com.mytracker.app.feature.expenses.ExpenseScreen
@@ -65,6 +66,7 @@ fun MyTrackerApp(
     expenses: ExpenseController,
     calendar: CalendarController,
     upload: UploadState, retryUpload: () -> Unit,
+    shared: SharedController? = null,
 ) {
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -170,7 +172,8 @@ fun MyTrackerApp(
                         upload.activityPhase, retryUpload)
                     destination == AppDestination.Insights -> InsightsScreen(accountId, expenses, upload, pendingCount,
                         retryUpload, Modifier.widthIn(max = 720.dp).fillMaxSize())
-                    else -> FeaturePlaceholder(destination, contentModifier)
+                    else -> if (shared != null) SharedScreen(accountId, shared,
+                        Modifier.widthIn(max = 720.dp).fillMaxSize()) else Text("Sign in to share")
                 }
             }
         }

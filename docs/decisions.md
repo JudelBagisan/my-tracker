@@ -181,3 +181,9 @@
 - Restore reminders from local preferences under the same account lock used for delivery and session changes. Only explicitly enabled activities can schedule an alarm. Pause alerts during unresolved sync conflicts and skip missed triggers.
 - Use single-use bearer codes with a seven-day default. Store only the hash and lock the collection before membership changes. Keep audit attribution private. Collaborators gain record permissions in F24.
 - See [recovery and invitation behavior](reminder-recovery-membership.md).
+
+## F24 and F25 · December 13, 2026
+
+- Only explicitly created shared collections can issue invitations. Personal identities and totals stay separate. The default invitation role is Viewer.
+- Reuse the versioned write and history RPCs. Use server-authored creator and editor IDs and preserve them after membership changes. A membership check after acquiring the collection lock prevents a pending write from bypassing removal.
+- The Shared tab loads one collection online into account-scoped memory. Offline work and cache cleanup are F26. See [shared collections](shared-collections.md).

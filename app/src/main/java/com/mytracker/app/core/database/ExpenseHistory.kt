@@ -33,10 +33,10 @@ internal suspend fun TrackerDao.nextUpload(): PendingOperation? {
     return if (blocked.isEmpty()) head() else pending().firstOrNull { it.purchaseId() !in blocked }
 }
 
-private data class Snapshot(val expense: Expense, val revision: Long, val deletedAt: Long?)
+internal data class Snapshot(val expense: Expense, val revision: Long, val deletedAt: Long?)
 
 private fun JsonObject.field(name: String) = getValue(name).jsonPrimitive
-private fun JsonObject.decode(bookId: String): Snapshot {
+internal fun JsonObject.decode(bookId: String): Snapshot {
     require(field("book_id").content == bookId && field("currency").content == "PHP")
     val book = ExpenseId(bookId)
     val items = getValue("items").jsonArray.map { element ->

@@ -84,6 +84,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
                 onStartDestinationChange = viewModel::setStartDestination,
                 expenses = viewModel.expenses,
                 calendar = viewModel.calendar,
+                shared = viewModel.shared,
             )
         }
         else -> AuthScreen(state, viewModel::navigate, viewModel::submit, viewModel::signOut)

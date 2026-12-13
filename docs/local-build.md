@@ -27,10 +27,10 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 16
+.\scripts\build-local.ps1 -BuildNumber 17
 ```
 
-Build 16 is the current verified APK. Use 17 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
+Build 17 is the current verified APK. Use 18 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 
@@ -47,7 +47,7 @@ Authentication has JVM unit tests, and local storage uses host-side Robolectric 
 
 ## Install and verify
 
-Install build 16 over the existing app to preserve local data. Sync before signing out. Reminders stay on this device and are removed at sign-out. See [recovery checks](reminder-recovery-membership.md#redmi-10c-checks), [Calendar and reminder checks](calendar-reminders.md#redmi-10c-checks) and [two-device sync checks](activity-sync-agenda.md#redmi-10c-checks).
+Install build 17 over the existing app to preserve local data. Sync before signing out. Reminders stay on this device and are removed at sign-out. See [sharing checks](shared-collections.md#two-account-phone-checks), [recovery checks](reminder-recovery-membership.md#redmi-10c-checks), [Calendar and reminder checks](calendar-reminders.md#redmi-10c-checks) and [two-device sync checks](activity-sync-agenda.md#redmi-10c-checks).
 
 Transfer `dist/my-tracker-dev-<number>.apk` to the Redmi 10C and open it to install. Allow installation from the chosen file-transfer app if Android requests it. Keep the existing development signing key for later updates.
 
