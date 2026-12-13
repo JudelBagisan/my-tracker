@@ -53,7 +53,7 @@ class AccountStorage(
     context: Context,
     private val scope: CoroutineScope,
     private val cleanupHooks: List<AccountCleanupHook> = emptyList(),
-) : LocalDataController {
+) : LocalDataController, AccountSettings {
     private val context = context.applicationContext
     private val mutex = Mutex()
     private val alarms = ActivityAlarms(this.context)
@@ -103,6 +103,34 @@ class AccountStorage(
     override val state = mutableState.asStateFlow()
     private val startKey = stringPreferencesKey("start_destination")
 
+    private val nameKey = stringPreferencesKey("profile_name")
+    private val zoneKey = stringPreferencesKey("report_zone")
+    private val appearanceKey = stringPreferencesKey("appearance")
+    private val privateKey = androidx.datastore.preferences.core.booleanPreferencesKey("secure_window")
+
+    private fun Preferences.snapshot(account: String, count: Int, other: Int) = LocalDataState(
+        account, true, this[startKey].validDestination(), count,
+        profile = Profile(this[nameKey].orEmpty(), this[zoneKey] ?: "Asia/Manila"),
+        appearance = Appearance.entries.find { it.name == this[appearanceKey] } ?: Appearance.System,
+        privacy = this[privateKey] ?: false, otherPending = other,
+    )
+
+    override suspend fun cacheProfile(account: String, profile: Profile) = mutex.withLock {
+        checkNotNull(active?.takeIf { it.accountId == account }).preferences.edit {
+            it[nameKey] = profile.name
+            it[zoneKey] = profile.zone
+        }
+        Unit
+    }
+
+    override suspend fun display(account: String, appearance: Appearance, privacy: Boolean) = mutex.withLock {
+        checkNotNull(active?.takeIf { it.accountId == account }).preferences.edit {
+            it[appearanceKey] = appearance.name
+            it[privateKey] = privacy
+        }
+        Unit
+    }
+
     private class Session(
         val accountId: String,
         val database: TrackerDatabase,
@@ -146,15 +174,16 @@ class AccountStorage(
                     scope = CoroutineScope(preferenceJob + Dispatchers.IO),
                     produceFile = { File(context.filesDir, "datastore/account-$key.preferences_pb") },
                 )
-                val destination = preferences.data.first()[startKey].validDestination()
+                val prefs = preferences.data.first()
                 val count = database.records().pendingCount() // Open/validate before allowing the shell.
                 val session = Session(accountId, database, preferences, preferenceJob)
                 reminderOwner.edit().putString("key", key).apply()
                 active = session
-                mutableState.value = LocalDataState(accountId, true, destination, count)
+                mutableState.value = prefs.snapshot(accountId, count, database.records().observeOtherPending().first())
                 session.observation = scope.launch {
-                    combine(preferences.data, session.database.records().observePendingCount()) { prefs, pending ->
-                        LocalDataState(accountId, true, prefs[startKey].validDestination(), pending)
+                    combine(preferences.data, session.database.records().observePendingCount(),
+                        session.database.records().observeOtherPending()) { latest, pending, other ->
+                        latest.snapshot(accountId, pending, other)
                     }.catch { error ->
                         if (error is CancellationException) throw error
                         if (active === session) mutableState.value = LocalDataState(accountId, error = STORAGE_ERROR)
@@ -421,6 +450,12 @@ class AccountStorage(
     }
 
     override suspend fun prepareLogout(accountId: String, discardPending: Boolean): Int =
+        finishAccount(accountId, discardPending, null)
+
+    override suspend fun deleteAccount(account: String, deleteRemote: suspend () -> Unit): Int =
+        finishAccount(account, false, deleteRemote)
+
+    private suspend fun finishAccount(accountId: String, discardPending: Boolean, deleteRemote: (suspend () -> Unit)?): Int =
         withContext(NonCancellable + Dispatchers.IO) {
             mutex.withLock {
                 val session = active
@@ -429,9 +464,12 @@ class AccountStorage(
                 val count = dao.pendingCount() + session.database.activities().pendingCount() +
                     session.database.shared().unsynced()
                 if (count > 0 && !discardPending) return@withLock count
+                // Exclude new local writes between the last pending check and server confirmation.
+                deleteRemote?.invoke()
                 cleanupHooks.forEach { it.cancelAccountWork(accountId) }
                 cancelReminders(session)
                 dao.clearAccount()
+                session.preferences.edit { if (deleteRemote != null) it.clear() else it.remove(nameKey) }
                 mutableState.value = LocalDataState()
                 releaseActive(clearSynced = false)
                 0

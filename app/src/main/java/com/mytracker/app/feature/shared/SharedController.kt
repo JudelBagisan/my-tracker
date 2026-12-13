@@ -216,6 +216,8 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
     private var schedule: () -> Unit = {}
     private var baseline: JsonObject? = null
 
+    internal var reportingZone = java.time.ZoneId.of("Asia/Manila")
+
     internal fun bind(account: String?, storage: AccountStorage.AccountRepository? = null, enqueue: () -> Unit = {}) {
         task?.cancel()
         observer?.cancel()
@@ -316,6 +318,14 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
     }
     internal fun hideToken() { current.update { it.copy(token = null) } }
 
+    internal fun transfer(member: Member) = run { s ->
+        val c = requireNotNull(s.selected)
+        check(s.managing && c.role == Role.OWNER && member.role == Role.EDITOR && member in s.members)
+        request("transfer_collection", args("p_collection" to c.id, "p_editor" to member.id))
+        cache?.shared { space(c.id)?.let { put(it.copy(role = Role.EDITOR.name)) } }
+        load(c.id, false)
+    }
+
     internal fun change(member: Member, role: Role?) = run { s ->
         val c = requireNotNull(s.selected)
         check(c.role == Role.OWNER && member.role != Role.OWNER && role != Role.OWNER)
@@ -343,7 +353,8 @@ class SharedController internal constructor(private val scope: CoroutineScope, p
                 editing = true, version = record.revision.takeIf { it > 0 }, items = e.items.map {
                     ItemInput(it.id.value, it.name, it.unitPrice.decimalText(), it.quantity.toString(), it.category)
                 })
-        } ?: ExpenseDraft(bookId = c.id)) else Draft.Activity(EventDraft(c.id, record?.event))
+        } ?: ExpenseDraft(bookId = c.id, date = java.time.LocalDate.now(reportingZone)))
+        else Draft.Activity(EventDraft(c.id, record?.event, zone = record?.event?.zone ?: reportingZone.id))
         baseline = if (record == null) null else draft.body()
         update(draft)
     }

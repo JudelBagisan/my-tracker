@@ -42,10 +42,13 @@ internal fun dashboard(accountId: String, state: ExpenseUiState, date: LocalDate
         spending.recent(4))
 }
 
+internal val LocalReportZone = androidx.compose.runtime.staticCompositionLocalOf { reportingZone }
+
 @Composable
 internal fun reportingDate(): LocalDate {
+    val reportingZone = LocalReportZone.current
     val owner = LocalLifecycleOwner.current
-    val date by produceState(LocalDate.now(reportingZone), owner) {
+    val date by produceState(LocalDate.now(reportingZone), owner, reportingZone) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 val now = ZonedDateTime.now(reportingZone)

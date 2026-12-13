@@ -34,7 +34,7 @@ import kotlinx.serialization.json.*
 class SupabaseAuthRepository(
     private val store: EncryptedAuthStore,
     private val scope: CoroutineScope,
-) : AuthRepository, PersonalCollectionSource, UploadRemote, DownloadRemote {
+) : AccountApi, AuthRepository, PersonalCollectionSource, UploadRemote, DownloadRemote {
     private val client = if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
             defaultLogLevel = LogLevel.NONE
@@ -81,6 +81,23 @@ class SupabaseAuthRepository(
         val active = session.value
         return active.userId == account && !active.loading && !active.needsNewPassword &&
             !active.refreshFailed && auth.currentUserOrNull()?.id == account
+    }
+
+    override suspend fun profile(account: String, update: com.mytracker.app.core.database.Profile?): com.mytracker.app.core.database.Profile {
+        val result = sharedRpc(account, "account_profile", buildJsonObject {
+            update?.let { put("p_name", it.name); put("p_zone", it.zone) }
+        }).jsonObject
+        return com.mytracker.app.core.database.Profile(result.getValue("name").jsonPrimitive.content,
+            java.time.ZoneId.of(result.getValue("zone").jsonPrimitive.content).id)
+    }
+
+    override suspend fun deleteAccount(account: String) {
+        val result = sharedRpc(account, "delete_my_account", buildJsonObject { put("p_confirm_user", account) })
+        when (result.jsonPrimitive.content) {
+            "deleted" -> Unit
+            "transfer_required" -> throw AuthProblem("Open Shared → Members and transfer each collection with other members to an editor first.")
+            else -> throw AuthProblem("Sign in again with your password to delete this account.")
+        }
     }
 
     internal suspend fun sharedRpc(account: String, name: String, args: JsonObject): JsonElement {

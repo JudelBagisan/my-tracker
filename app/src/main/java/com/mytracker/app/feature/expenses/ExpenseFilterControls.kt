@@ -18,6 +18,7 @@ import com.mytracker.app.core.expense.PaymentMethod
 @Composable
 internal fun ExpenseFilterSheet(state: ExpenseUiState, onDismiss: () -> Unit, report: Boolean = false, apply: (ExpenseFilter) -> Unit) {
     // Editing the sheet does not change the list until Apply; dismissal discards it.
+    val zone = com.mytracker.app.feature.home.LocalReportZone.current
     var draft by remember { mutableStateOf(state.filter) }
     var advanced by rememberSaveable { mutableStateOf(state.filter.categoryId.isNotEmpty() || state.filter.payment.isNotEmpty() ||
         state.filter.bookId.isNotEmpty() || state.filter.contributorId.isNotEmpty() || state.filter.minimum.isNotEmpty() || state.filter.maximum.isNotEmpty()) }
@@ -73,7 +74,7 @@ internal fun ExpenseFilterSheet(state: ExpenseUiState, onDismiss: () -> Unit, re
                 if(result.isSuccess) apply(draft) else error = if(result.exceptionOrNull() is java.time.DateTimeException)
                     "Use a valid date in YYYY-MM-DD format." else result.exceptionOrNull()?.message ?: "Check your filters."
             }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Apply filters") }
-            TextButton(onClick = { draft = ExpenseFilter(); error = null }) { Text("Reset filters") }
+            TextButton(onClick = { draft = ExpenseFilter(anchor = java.time.LocalDate.now(zone).toString()); error = null }) { Text("Reset filters") }
         }
     }
 }

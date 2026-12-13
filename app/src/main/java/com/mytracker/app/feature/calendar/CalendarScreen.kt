@@ -65,8 +65,8 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
         }
         return
     }
-    val agenda = remember(state.events, state.day, state.weekly, state.filter) {
-        agenda(state.events, state.day, state.weekly, state.filter)
+    val agenda = remember(state.events, state.day, state.weekly, state.filter, state.zone) {
+        agenda(state.events, state.day, state.weekly, state.filter, state.zone)
     }
     val conflict = state.conflicts.firstOrNull { it.phone.id == selected?.id }
     val stale = draft?.original?.let { original ->
@@ -81,14 +81,14 @@ internal fun CalendarScreen(controller: CalendarController, modifier: Modifier =
                     draft != null -> if (draft.original == null) "New activity" else "Edit activity"
                     selected != null -> "Activity"
                     else -> "Calendar"
-                }, if (draft == null && selected == null) "Asia/Manila" else null) {
+                }, if (draft == null && selected == null) state.zone.id else null) {
                     if (draft == null && selected == null) {
                         IconButton(onClick = retry, enabled = phase != UploadPhase.UPLOADING) {
                             TrackerIcon(R.drawable.ic_refresh, "Sync activities")
                         }
-                        key(state.events, state.day, state.view, state.filter, state.pending) {
+                        key(state.events, state.day, state.view, state.filter, state.pending, state.zone) {
                             ExportButton(state.calendar != null && !state.busy) {
-                                activityCsv(state.events, state.exportRange(), state.filter, state.pending)
+                                activityCsv(state.events, state.exportRange(), state.filter, state.pending, zone = state.zone)
                             }
                         }
                         AgendaFilters(state.filter, controller::filter)

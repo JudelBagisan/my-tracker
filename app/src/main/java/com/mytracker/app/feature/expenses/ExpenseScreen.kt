@@ -247,7 +247,7 @@ fun ExpenseScreen(controller: ExpenseController, modifier: Modifier = Modifier, 
                         TextButton(onClick = { filtersOpen = true }) { ActionLabel(R.drawable.ic_filter, "Filters") }
                     }
                     TextButton(onClick = { infoOpen = true }) { ActionLabel(R.drawable.ic_phone, upload.label(pendingCount ?: 0)) }
-                    if (state.filter != ExpenseFilter()) TextButton(onClick = { controller.filter(ExpenseFilter()) }) { Text("Clear filters") }
+                    if (state.filter != controller.defaultFilter()) TextButton(onClick = { controller.filter(controller.defaultFilter()) }) { Text("Clear filters") }
                 }
                 if(browsing.isFailure) item { Text("Check your filters.", color = MaterialTheme.colorScheme.error) }
                 if(page?.count == 0 && !state.loading && state.error == null) item {

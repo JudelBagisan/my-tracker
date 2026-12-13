@@ -67,6 +67,7 @@ fun MyTrackerApp(
     calendar: CalendarController,
     upload: UploadState, retryUpload: () -> Unit,
     shared: SharedController? = null,
+    settings: com.mytracker.app.feature.shell.SettingsActions? = null,
 ) {
     var destinationName by rememberSaveable { mutableStateOf(startDestination) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -159,7 +160,7 @@ fun MyTrackerApp(
                     .padding(TrackerSpacing.large)
                 when {
                     settingsOpen -> SettingsScreen(accountEmail, authMessage, accountBusy, signingOut, onSignOut,
-                        startDestination, pendingCount, onStartDestinationChange, contentModifier, upload, retryUpload)
+                        startDestination, pendingCount, onStartDestinationChange, contentModifier, upload, retryUpload, settings)
                     destination == AppDestination.Home -> HomeRoute(
                         accountId, expenses, upload, pendingCount, retryUpload,
                         onOpenExpenses = { destinationName = AppDestination.Expenses.name },

@@ -1,6 +1,9 @@
 package com.mytracker.app.feature.auth
 
 import androidx.lifecycle.ViewModelStore
+import com.mytracker.app.core.database.AccountSettings
+import com.mytracker.app.core.database.Appearance
+import com.mytracker.app.core.database.Profile
 import com.mytracker.app.core.database.LocalDataController
 import com.mytracker.app.core.database.LocalDataState
 import kotlinx.coroutines.CancellationException
@@ -161,7 +164,48 @@ class AuthViewModelTest {
         assertTrue(model.state.value.message.orEmpty().contains("Check your email"))
     }
 
-    private class FakeAuth : AuthRepository {
+    @Test fun deleteRequiresConfirmationFreshLoginAndCleanQueues() = runTest(dispatcher) {
+        val repo = FakeAuth()
+        val local = FakeLocalData()
+        val model = model(repo, local)
+        advanceUntilIdle()
+        model.submit("person@example.com", "password", "")
+        advanceUntilIdle()
+        model.deleteAccount("password", "no")
+        advanceUntilIdle()
+        assertEquals(1, repo.signIns)
+        local.pending = 1
+        model.deleteAccount("password", "DELETE")
+        advanceUntilIdle()
+        assertEquals(0, repo.deletions)
+        local.pending = 0
+        repo.failure = AuthProblem("Invalid password")
+        model.deleteAccount("incorrect", "DELETE")
+        advanceUntilIdle()
+        assertEquals(0, repo.deletions)
+        repo.failure = null
+        repo.transferRequired = true
+        model.deleteAccount("password", "DELETE")
+        advanceUntilIdle()
+        assertEquals(0, repo.signOuts)
+        assertTrue(model.state.value.localData.ready)
+        repo.transferRequired = false
+        model.deleteAccount("password", "DELETE")
+        model.deleteAccount("password", "DELETE")
+        advanceUntilIdle()
+        assertEquals(1, repo.deletions)
+        assertEquals(1, repo.signOuts)
+        assertNull(model.state.value.session.userId)
+    }
+
+    private class FakeAuth : AuthRepository, AccountApi {
+        var deletions = 0
+        var transferRequired = false
+        override suspend fun profile(account: String, update: Profile?) = update ?: Profile()
+        override suspend fun deleteAccount(account: String) {
+            if (transferRequired) throw AuthProblem("Transfer first")
+            deletions++
+        }
         override val session = MutableStateFlow(AuthSession())
         var restoreGate: CompletableDeferred<Unit>? = null
         var signIns = 0
@@ -193,7 +237,14 @@ class AuthViewModelTest {
         override suspend fun close() = Unit
     }
 
-    private class FakeLocalData : LocalDataController {
+    private class FakeLocalData : LocalDataController, AccountSettings {
+        override suspend fun cacheProfile(account: String, profile: Profile) = Unit
+        override suspend fun display(account: String, appearance: Appearance, privacy: Boolean) = Unit
+        override suspend fun deleteAccount(account: String, deleteRemote: suspend () -> Unit): Int {
+            if (pending > 0) return pending
+            deleteRemote()
+            return prepareLogout(account, false)
+        }
         override val state = MutableStateFlow(LocalDataState())
         var pending = 0
         var failCleanup = false

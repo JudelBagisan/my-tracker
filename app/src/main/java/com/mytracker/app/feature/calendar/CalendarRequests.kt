@@ -57,7 +57,7 @@ internal fun UpcomingActivities(accountId: String, controller: CalendarControlle
             }
         }
     }
-    UpcomingCard(state.events, now) { event ->
+    UpcomingCard(state.events, now, state.zone) { event ->
         if (event == null) open()
         else controller.requestOpen(ReminderTarget(AccountStorage.accountFileKey(accountId), event.id))
     }

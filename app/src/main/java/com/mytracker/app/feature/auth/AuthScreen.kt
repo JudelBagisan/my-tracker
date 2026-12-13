@@ -85,6 +85,8 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
                 expenses = viewModel.expenses,
                 calendar = viewModel.calendar,
                 shared = viewModel.shared,
+                settings = com.mytracker.app.feature.shell.SettingsActions(state.localData,
+                    viewModel::saveProfile, viewModel::display, viewModel::deleteAccount),
             )
         }
         else -> AuthScreen(state, viewModel::navigate, viewModel::submit, viewModel::signOut)
@@ -93,7 +95,7 @@ fun AuthenticatedApp(viewModel: AuthViewModel, upload: UploadState, retry: (Stri
         AlertDialog(
             onDismissRequest = viewModel::cancelSignOut,
             title = { Text("Unsynced changes on this phone") },
-            text = { Text("${state.logoutPendingCount} pending changes. Signing out discards unsynced purchases, activities and private recovery drafts. Only synced records can be restored.") },
+            text = { Text("${state.logoutPendingCount} pending changes. Signing out discards unsynced purchases, activities, shared edits and private recovery drafts. Only synced records can be restored.") },
             confirmButton = { TextButton(onClick = viewModel::discardPendingAndSignOut, enabled = !state.busy) { Text("Discard and sign out") } },
             dismissButton = { TextButton(onClick = viewModel::cancelSignOut, enabled = !state.busy) { Text("Stay signed in") } },
         )

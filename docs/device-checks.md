@@ -1,5 +1,21 @@
 # Device checks
 
+## Build 19 · Android 13 review pending
+
+No device was attached during the candidate build. Follow the [release checklist](release-19.md) before marking any of these complete.
+
+| Check | Result |
+|---|---|
+| Update build 18 without uninstalling and verify data after restart | Pending |
+| Clean install in a separate profile and email authentication | Pending |
+| Time zone, theme, screenshot protection and notification settings | Pending |
+| Secure password dialog, keyboard, cancel and unsynced-work protection | Pending |
+| Transfer and account deletion with disposable identities | Pending |
+| Offline recovery, collaboration, export and account isolation | Pending |
+| Alarm delivery, reboot, TalkBack, rotation and 200% text | Pending |
+
+## Earlier builds
+
 Device: Redmi 10C · Android 13 (confirmed by user).
 
 Local builds 1 (`0.1.1-dev`) and 2 (`0.1.2-dev`) passed compilation, lint, and signature verification on December 6, 2026. The user replied “Yes it work” to the install/update test and asked to continue. This records a user-reported basic install/update/shell pass, not agent-observed testing of every item below.

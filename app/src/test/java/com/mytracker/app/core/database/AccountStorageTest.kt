@@ -39,6 +39,39 @@ class AccountStorageTest {
         UUID.randomUUID().toString(), owner, "expense_book", "Personal expenses", serverRevision = 1,
     )
 
+    @Test fun privateSettings() = runBlocking {
+        val profile = Profile("Sample", "Asia/Tokyo")
+        storage.switchAccount(accountA)
+        storage.cacheProfile(accountA, profile)
+        storage.display(accountA, Appearance.Dark, true)
+        withTimeout(5000) { storage.state.first { it.privacy && it.profile == profile } }
+        storage.switchAccount(accountB)
+        assertEquals(Profile(), storage.state.value.profile)
+        assertFalse(storage.state.value.privacy)
+        storage.switchAccount(accountA)
+        assertEquals(profile, storage.state.value.profile)
+        assertEquals(Appearance.Dark, storage.state.value.appearance)
+        assertTrue(storage.state.value.privacy)
+        assertEquals(0, storage.deleteAccount(accountA) {})
+        storage.switchAccount(accountA)
+        assertEquals(Profile(), storage.state.value.profile)
+        assertFalse(storage.state.value.privacy)
+    }
+
+    @Test fun deletionGate() = runBlocking {
+        storage.switchAccount(accountA)
+        val repo = storage.repository(accountA)
+        repo.cacheCollections(listOf(record()))
+        try {
+            storage.deleteAccount(accountA) { error("transfer required") }
+            fail()
+        } catch (e: IllegalStateException) { assertEquals("transfer required", e.message) }
+        assertEquals(1, repo.collections().size)
+        repo.saveCollection(record(), UUID.randomUUID().toString())
+        assertEquals(1, storage.deleteAccount(accountA) { fail("remote deletion despite pending change") })
+        assertEquals(1, repo.pendingOperations().size)
+    }
+
     @Test fun reopenKeepsRecordAndOutbox() = runBlocking {
         storage.switchAccount(accountA)
         val draft = record()

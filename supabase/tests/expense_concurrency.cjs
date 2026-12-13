@@ -11,6 +11,8 @@ async function main() {
     await Promise.all([admin.connect(),a.connect(),b.connect()])
     await admin.query(`create role authenticated; create role anon; create role service_role;
       create schema auth; create table auth.users(id uuid primary key,aud text,role text);
+      create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id) on delete cascade,
+        created_at timestamptz,not_after timestamptz);
       create function auth.uid() returns uuid language sql stable as $$
         select (current_setting('request.jwt.claims',true)::jsonb->>'sub')::uuid $$;
       grant usage on schema auth to authenticated;`)
@@ -24,6 +26,8 @@ async function main() {
     console.log('PASS invitation lifecycle, isolation and audit')
     await admin.query(fs.readFileSync('supabase/tests/collaborative_access.sql','utf8'))
     console.log('PASS shared access matrix, isolation and revocation')
+    await admin.query(fs.readFileSync('supabase/tests/account_lifecycle.sql','utf8'))
+    console.log('PASS profile privacy, transfer and account deletion')
     const user = randomUUID()
     await admin.query('insert into auth.users(id) values ($1)',[user])
     for (const client of [a,b]) {

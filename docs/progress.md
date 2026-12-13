@@ -2,7 +2,16 @@
 
 Updated: December 13, 2026 (Asia/Manila).
 
-**F26 offline collaboration and F27 CSV export implemented.** The [two-account and CSV phone checks](offline-export.md#redmi-10c-and-two-account-checks) remain pending.
+**F28 implemented. F29 signed candidate ready for device verification.** See the [review checklist](release-19.md) and [privacy guide](privacy.md).
+
+## F28 and F29 · Build 19
+
+- Applied Kotlin Patterns, Kotlin Coroutines/Flow, UI/UX Pro Max, Supabase and Postgres Best Practices. Profile edits require connectivity. Room v8 and account-specific DataStore support offline entry and preferences. Settings now shows theme, screen privacy, reminder timing and combined pending work. Calendar views and activity CSV boundaries follow the profile zone. All-day reminders still use Manila time.
+- Owner decision confirmed. Transfer each collection with other members to an existing editor before deletion. Revoke unused invitations on transfer. A fresh password sign-in, typed confirmation and an empty local queue are required in the app. The database checks the actor, recent password session and memberships. It deletes collections owned alone. Remaining collections retain records and opaque actor IDs without the deleted profile.
+- Applied `20261213114404_account_lifecycle.sql` and `20261213115544_account_expense_cleanup.sql` to development. Both normalized digests match hosted history. A populated personal expense exposed a category foreign-key ordering failure. The second migration defers that check until transaction end. Regression fixtures force validation before rollback.
+- Hosted synthetic lifecycle and collaboration checks passed. All 24 anonymous API requests were denied. The disposable database suite passed with a longer local test timeout during concurrent Android compilation. Advisor findings were disabled leaked-password protection and an unused index. No plan changes, real deletions or transfers.
+- 130 Android tests passed with zero failures, errors or skips. Lint reported zero errors and 36 debug / 36 candidate warnings. Reviewed the large-text Settings, standalone deletion form, Insights and shared screens. The signed build is non-debuggable and uses the existing development identity. Robolectric timed out on the full secure password dialog. The isolated form covers password, confirmation and cancel, while the Settings integration covers the blocked dialog. Verify the entire flow on disposable identities on hardware. No physical Android device was attached.
+
 
 ## F26 and F27 · Build 18
 
@@ -132,8 +141,8 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Current app
 
-- Latest verified APK is `dist/my-tracker-dev-18.apk`, version `0.1.18-dev`, code 18, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
-- APK SHA-256 matches the generated checksum file at `ac059e123c66e65fcc99d2207c5059d6707e1b377f40c648ec39117984d7e011`.
+- Latest verified APK is `dist/my-tracker-rc-19.apk`, version `0.1.19-rc`, code 19, package `com.mytracker.app.dev`, min API 26 / target 36. Assembly and v2 signature verification passed. Install over the existing app without uninstalling. The signing identity is unchanged.
+- APK SHA-256 matches the generated checksum file at `90bdde70410c8b1af98724571f3caf10fa761be23474713b9d4a7a2ef153f1a6`.
 - User reported completing the authentication checks successfully and explicitly requested the next implementation. See `docs/device-checks.md` for evidence boundaries.
 - Build 18 supports offline collaboration and CSV export. Synced records can be restored on sign-in. Reminders are cleared on logout.
 - The app initializes personal collections through F04's authenticated RPC when needed. Expired authentication restored offline may still require reconnecting. Local data is preserved on unexpected session loss.
@@ -159,11 +168,11 @@ Updated: December 13, 2026 (Asia/Manila).
 
 ## Next action and feature
 
-Review [build 18 on two accounts](offline-export.md#redmi-10c-and-two-account-checks). F28 covers settings and the account lifecycle. Resolve ownership of shared collections on account deletion before implementing it. F29 covers release verification.
+Verify [build 19](release-19.md) on the Redmi and a clean test profile. Record update, account, offline, notification and accessibility outcomes. Keep production and store publication separate.
 
 Keep the backend IDs stable. Do not use a collection's default name as identity, create new personal IDs every login, or bypass RLS with an elevated key. Plan cloud repository integration against the RPC contract in `docs/database-foundation.md`.
 
-The next distributed Android build number must be **19 or greater**, using the existing signing identity. The user accepted build 3.
+The next distributed Android build number must be **20 or greater**, using the existing signing identity. The user accepted build 3.
 
 ## Environment and access
 

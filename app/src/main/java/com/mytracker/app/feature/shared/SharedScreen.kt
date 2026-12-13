@@ -90,7 +90,7 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                             if (c.book) expenseCsv(s.records.map {
                                 SavedExpense(requireNotNull(it.expense), it.id in pending, it.creator, it.revision)
                             }, ExpenseFilter(bookId = c.id), c.name, c.id)
-                            else activityCsv(s.records.mapNotNull { it.event }, null, AgendaFilter(), pending, c.name, c.id)
+                            else activityCsv(s.records.mapNotNull { it.event }, null, AgendaFilter(), pending, c.name, c.id, controller.reportingZone)
                         }
                     }
                     if (draft == null) IconButton(controller::refresh, enabled = active) {
@@ -179,6 +179,10 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                                     controller.change(m, role)
                                 }
                             }
+                            if (m.role == Role.EDITOR) TextButton({
+                                confirm = "Transfer " + c.name + " to " + s.person(m.id) +
+                                    "? You become an editor and unused invitations expire." to { controller.transfer(m) }
+                            }, enabled = active) { ActionLabel(R.drawable.ic_shared, "Transfer ownership") }
                             TextButton({ confirm = "Remove " + s.person(m.id) + " from " + c.name + "?" to {
                                 controller.change(m, null)
                             } }, enabled = active) { Text("Remove", color = MaterialTheme.colorScheme.error) }
@@ -188,7 +192,7 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
                 if (s.invitations.isNotEmpty()) item { Text("Active invitations", style = MaterialTheme.typography.titleMedium) }
                 items(s.invitations, key = { it.id }) { invite ->
                     TrackerCard {
-                        val date = OffsetDateTime.parse(invite.expires).atZoneSameInstant(ZoneId.of("Asia/Manila"))
+                        val date = OffsetDateTime.parse(invite.expires).atZoneSameInstant(controller.reportingZone)
                         Text(invite.role.label + " · " + invite.id.take(8), style = MaterialTheme.typography.titleMedium)
                         Text("Expires " + date.format(shortDate))
                         TextButton({ confirm = "Revoke this invitation?" to { controller.revoke(invite) } },
@@ -242,7 +246,8 @@ internal fun SharedScreen(account: String, controller: SharedController, modifie
         }
     }
     confirm?.let { (message, action) ->
-        AlertDialog(onDismissRequest = { confirm = null }, title = { Text(message) },
+        AlertDialog(onDismissRequest = { confirm = null },
+            text = { Text(message, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton({ confirm = null; action() }) { Text("Confirm") } },
             dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } })
     }

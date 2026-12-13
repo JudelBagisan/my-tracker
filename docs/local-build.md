@@ -27,10 +27,10 @@ If restoring the workspace toolchain, verify the archives, extract them to the l
 From the project directory:
 
 ```powershell
-.\scripts\build-local.ps1 -BuildNumber 18
+.\scripts\build-local.ps1 -BuildNumber 19 -Candidate
 ```
 
-Build 18 is the current verified APK. Use 19 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
+The candidate is a non-debuggable build using the development package, backend and pinned certificate. The script checks the signed APK's package, SDK, version, debug flag and common embedded credentials. Omit `-Candidate` for a regular debug build. Use 20 or greater for the next phone update. The cloud workflow uses its run number as the version code. When moving between build environments, ensure the next distributed version code is higher than the installed one.
 
 The script:
 
@@ -47,9 +47,9 @@ Authentication has JVM unit tests, and local storage uses host-side Robolectric 
 
 ## Install and verify
 
-Install build 18 over the existing app to preserve local data. Sync before signing out. Reminders stay on this device and are removed at sign-out. See [offline and export checks](offline-export.md), [sharing checks](shared-collections.md#two-account-phone-checks), [recovery checks](reminder-recovery-membership.md#redmi-10c-checks), [Calendar and reminder checks](calendar-reminders.md#redmi-10c-checks) and [two-device sync checks](activity-sync-agenda.md#redmi-10c-checks).
+Install [build 19](release-19.md) over build 18 to preserve local data. Sync before signing out. Reminders stay on this device and are removed at sign-out. See [offline and export checks](offline-export.md), [sharing checks](shared-collections.md#two-account-phone-checks), [recovery checks](reminder-recovery-membership.md#redmi-10c-checks), [Calendar and reminder checks](calendar-reminders.md#redmi-10c-checks) and [two-device sync checks](activity-sync-agenda.md#redmi-10c-checks).
 
-Transfer `dist/my-tracker-dev-<number>.apk` to the Redmi 10C and open it to install. Allow installation from the chosen file-transfer app if Android requests it. Keep the existing development signing key for later updates.
+Transfer `dist/my-tracker-rc-19.apk` (or `dist/my-tracker-dev-<number>.apk` for debug) to the Redmi 10C and open it to install. Allow installation from the chosen file-transfer app if Android requests it. Keep the existing development signing key for later updates.
 
 Alternatively, with USB debugging enabled and the phone authorized, use the workspace SDK's `platform-tools/adb.exe install -r <APK path>`.
 

@@ -14,6 +14,11 @@ data class AuthSession(
     val refreshFailed: Boolean = false,
 )
 
+interface AccountApi {
+    suspend fun profile(account: String, update: com.mytracker.app.core.database.Profile? = null): com.mytracker.app.core.database.Profile
+    suspend fun deleteAccount(account: String)
+}
+
 interface AuthRepository {
     val session: StateFlow<AuthSession>
     suspend fun restore()

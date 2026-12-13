@@ -61,6 +61,9 @@ internal abstract class TrackerDao {
     abstract suspend fun pendingCount(): Int
     @Query("SELECT count(*) FROM outbox")
     abstract fun observePendingCount(): Flow<Int>
+    @Query("SELECT (SELECT count(*) FROM activity_outbox) + (SELECT count(*) FROM shared_edits) + " +
+        "(SELECT count(*) FROM recovered_edits)")
+    abstract fun observeOtherPending(): Flow<Int>
     @Query("SELECT (SELECT count(*) FROM outbox) + (SELECT count(*) FROM expenses) + " +
         "(SELECT count(*) FROM expense_conflicts) + (SELECT count(*) FROM collections)")
     abstract fun observeChanges(): Flow<Int>

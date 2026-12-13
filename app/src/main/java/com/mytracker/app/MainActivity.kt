@@ -55,9 +55,29 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.rgb(23, 37, 27)),
         )
         setContent {
-            MyTrackerTheme {
-                val upload = uploads.state.collectAsStateWithLifecycle().value
-                AuthenticatedApp(authModel, upload) { account -> uploads.enqueue(account, ExistingWorkPolicy.REPLACE) }
+            val ui = authModel.state.collectAsStateWithLifecycle().value
+            val prefs = ui.localData.takeIf { it.ready && it.accountId == ui.session.userId }
+            val dark = when (prefs?.appearance) {
+                com.mytracker.app.core.database.Appearance.Light -> false
+                com.mytracker.app.core.database.Appearance.Dark -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            androidx.compose.runtime.SideEffect {
+                val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
+                if (prefs?.privacy == true) window.addFlags(secure) else window.clearFlags(secure)
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            MyTrackerTheme(dark) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.mytracker.app.feature.home.LocalReportZone provides
+                        (prefs?.profile?.zoneId ?: java.time.ZoneId.of("Asia/Manila"))
+                ) {
+                    val upload = uploads.state.collectAsStateWithLifecycle().value
+                    AuthenticatedApp(authModel, upload) { account -> uploads.enqueue(account, ExistingWorkPolicy.REPLACE) }
+                }
             }
         }
         if (savedInstanceState == null) consumeLink(intent)

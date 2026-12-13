@@ -27,10 +27,10 @@ private val dateLabel = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.E
 private val compactDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val hour = DateTimeFormatter.ofPattern("h a", Locale.ENGLISH)
-private fun local(millis: Long) = Instant.ofEpochMilli(millis).atZone(agendaZone)
 
 internal fun LazyListScope.agendaItems(days: List<AgendaDay>, controller: CalendarController, state: CalendarState,
     offline: Boolean, phase: UploadPhase) {
+    fun local(millis: Long) = Instant.ofEpochMilli(millis).atZone(state.zone)
     item { AgendaNavigation(state, controller) }
     item {
         Button(onClick = controller::start, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -163,7 +163,7 @@ private fun AgendaNavigation(state: CalendarState, controller: CalendarControlle
         IconButton(onClick = { controller.show(shift(1), mode) }, enabled = shift(1).year <= 9999) {
             TrackerIcon(R.drawable.ic_chevron, "Next " + mode.label.lowercase())
         }
-        TextButton(onClick = { controller.navigate(LocalDate.now(agendaZone), false) }) { Text("Today") }
+        TextButton(onClick = { controller.navigate(LocalDate.now(state.zone), false) }) { Text("Today") }
     }
     if (picker) {
         val selected = rememberDatePickerState(date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), yearRange = 1..9999)

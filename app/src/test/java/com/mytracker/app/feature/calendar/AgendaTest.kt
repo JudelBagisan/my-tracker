@@ -12,6 +12,20 @@ class AgendaTest {
         time = LocalTime.of(23, 30), hasEnd = true)
     private fun event() = draft.copy(id = UUID.randomUUID().toString())
 
+    @Test fun accountZoneMovesTimedEventsOnly() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val timed = draft.record()
+        val allDay = event().copy(allDay = true).record()
+        assertEquals(date.plusDays(1), timed.agendaDate(tokyo))
+        assertEquals(date, allDay.agendaDate(tokyo))
+        val rows = listOf(timed, allDay)
+        assertTrue(agenda(rows, date, false, AgendaFilter(), tokyo).single().timed.isEmpty())
+        assertEquals(1, markerCounts(rows, date, false, AgendaFilter(), tokyo).last())
+        val csv = com.mytracker.app.feature.export.activityCsv(rows, date..date, AgendaFilter(), emptySet(), zone = tokyo)
+        assertEquals(1, csv.rows.size)
+        assertEquals("Yes", csv.rows.single()[2])
+    }
+
     @Test fun boundaries() {
         val overnight = draft.record()
         val midnight = event().copy(endTime = LocalTime.MIDNIGHT).record()

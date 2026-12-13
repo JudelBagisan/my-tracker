@@ -32,7 +32,7 @@ internal fun monthCells(month: YearMonth): List<LocalDate?> {
 }
 
 /** Clip to the displayed interval before counting. Never expand a multi-year event into individual dates. */
-internal fun markerCounts(events: List<ActivityRow>, day: LocalDate, year: Boolean, filter: AgendaFilter): List<Int> {
+internal fun markerCounts(events: List<ActivityRow>, day: LocalDate, year: Boolean, filter: AgendaFilter, zone: ZoneId = agendaZone): List<Int> {
     val first = if (year) day.withDayOfYear(1) else day.withDayOfMonth(1)
     val last = if (year) day.withDayOfYear(day.lengthOfYear()) else day.withDayOfMonth(day.lengthOfMonth())
     val size = if (year) 12 else day.lengthOfMonth()
@@ -40,8 +40,8 @@ internal fun markerCounts(events: List<ActivityRow>, day: LocalDate, year: Boole
     fun index(value: LocalDate) = (if (year) value.monthValue else value.dayOfMonth) - 1
     for (event in events) {
         if (event.deletedAt != null || !filter.matches(event)) continue
-        val start = event.agendaDate()
-        val end = event.endMillis?.let { Instant.ofEpochMilli(it - 1).atZone(agendaZone).toLocalDate() } ?: start
+        val start = event.agendaDate(zone)
+        val end = event.endMillis?.let { Instant.ofEpochMilli(it - 1).atZone(zone).toLocalDate() } ?: start
         if (end < first || start > last) continue
         changes[index(maxOf(first, start))]++
         changes[index(minOf(last, end)) + 1]--
@@ -50,12 +50,12 @@ internal fun markerCounts(events: List<ActivityRow>, day: LocalDate, year: Boole
     return List(size) { count += changes[it]; count }
 }
 
-internal fun upcoming(rows: List<ActivityRow>, now: Instant): List<ActivityRow> {
-    val today = now.atZone(agendaZone).toLocalDate()
+internal fun upcoming(rows: List<ActivityRow>, now: Instant, zone: ZoneId = agendaZone): List<ActivityRow> {
+    val today = now.atZone(zone).toLocalDate()
     return rows.filter {
         it.deletedAt == null && it.status == EventStatus.SCHEDULED &&
             (it.startMillis?.let { start -> start >= now.toEpochMilli() } ?: (it.date() >= today))
-    }.sortedWith(compareBy<ActivityRow> { it.agendaDate() }.thenBy { it.startMillis }
+    }.sortedWith(compareBy<ActivityRow> { it.agendaDate(zone) }.thenBy { it.startMillis }
         .thenBy { it.title }.thenBy { it.id }).take(3)
 }
 
@@ -64,8 +64,8 @@ private val shortDay = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH
 private val localTime = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
 @Composable
-internal fun UpcomingCard(events: List<ActivityRow>, now: Instant, onOpen: (ActivityRow?) -> Unit) {
-    val rows = remember(events, now) { upcoming(events, now) }
+internal fun UpcomingCard(events: List<ActivityRow>, now: Instant, zone: ZoneId = agendaZone, onOpen: (ActivityRow?) -> Unit) {
+    val rows = remember(events, now, zone) { upcoming(events, now, zone) }
     TrackerCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Upcoming", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -74,9 +74,9 @@ internal fun UpcomingCard(events: List<ActivityRow>, now: Instant, onOpen: (Acti
         if (rows.isEmpty()) Text("No upcoming activities", color = MaterialTheme.colorScheme.onSurfaceVariant)
         rows.forEachIndexed { index, event ->
             if (index > 0) HorizontalDivider()
-            val date = event.agendaDate()
-            val label = if (date == now.atZone(agendaZone).toLocalDate()) "Today" else date.format(shortDay)
-            val time = event.start()?.withZoneSameInstant(agendaZone)?.format(localTime) ?: "All day"
+            val date = event.agendaDate(zone)
+            val label = if (date == now.atZone(zone).toLocalDate()) "Today" else date.format(shortDay)
+            val time = event.start()?.withZoneSameInstant(zone)?.format(localTime) ?: "All day"
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(event) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconTile(R.drawable.ic_calendar)
@@ -93,8 +93,8 @@ internal fun UpcomingCard(events: List<ActivityRow>, now: Instant, onOpen: (Acti
 @Composable
 internal fun CalendarGrid(state: CalendarState, controller: CalendarController, today: LocalDate) {
     val year = state.view == CalendarView.YEAR
-    val counts = remember(state.events, state.filter, state.day, year) {
-        markerCounts(state.events, state.day, year, state.filter)
+    val counts = remember(state.events, state.filter, state.day, year, state.zone) {
+        markerCounts(state.events, state.day, year, state.filter, state.zone)
     }
     if (year) {
         val columns = if (LocalDensity.current.fontScale >= 1.3f) 2 else 3

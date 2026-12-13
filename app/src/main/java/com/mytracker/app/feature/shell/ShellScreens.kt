@@ -40,7 +40,7 @@ fun FeaturePlaceholder(destination: AppDestination, modifier: Modifier = Modifie
 @Composable
 fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Boolean, signingOut: Boolean, onSignOut: () -> Unit,
     startDestination: String, pendingCount: Int, onStartDestinationChange: (String) -> Unit, modifier: Modifier = Modifier,
-    upload: UploadState = UploadState(), retryUpload: () -> Unit = {}) {
+    upload: UploadState = UploadState(), retryUpload: () -> Unit = {}, settings: SettingsActions? = null) {
     var chooseStart by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -48,12 +48,12 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(R.drawable.ic_shared)
                 Column(Modifier.weight(1f)) {
-                    Text("Your account", style = MaterialTheme.typography.titleMedium)
+                    Text(settings?.data?.profile?.name?.takeIf { it.isNotBlank() } ?: "Your account", style = MaterialTheme.typography.titleMedium)
                     Text(accountEmail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             authMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = { if (pendingCount == 0) confirmLogout = true else onSignOut() }, enabled = !accountBusy) {
+            OutlinedButton(onClick = { if ((settings?.data?.totalPending ?: pendingCount) == 0) confirmLogout = true else onSignOut() }, enabled = !accountBusy) {
                 ActionLabel(R.drawable.ic_logout, if(signingOut) "Signing out…" else "Sign out")
             }
         }
@@ -68,7 +68,9 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
                 TrackerIcon(R.drawable.ic_chevron)
             }
         }
+        settings?.let { AccountPreferences(it, accountBusy) }
         TrackerCard {
+            settings?.data?.totalPending?.takeIf { it > 0 }?.let { Text("$it unsynced changes on this phone") }
             ActionLabel(R.drawable.ic_phone, "Expense sync")
             Text(upload.label(pendingCount), style = MaterialTheme.typography.titleLarge)
             val calendarStatus = when (upload.activityPhase) {
@@ -84,6 +86,7 @@ fun SettingsScreen(accountEmail: String, authMessage: String?, accountBusy: Bool
                 ActionLabel(R.drawable.ic_refresh, if (pendingCount > 0) "Retry upload" else "Sync now")
             }
         }
+        settings?.let { DeleteAccount(it, accountEmail, accountBusy, authMessage) }
         Text("My Tracker · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out?") },

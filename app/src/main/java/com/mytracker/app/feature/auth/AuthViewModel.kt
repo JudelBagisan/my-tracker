@@ -1,5 +1,12 @@
 package com.mytracker.app.feature.auth
 
+import com.mytracker.app.core.database.AccountSettings
+import com.mytracker.app.core.database.Appearance
+import com.mytracker.app.core.database.Profile
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytracker.app.core.database.LocalDataController
@@ -18,6 +25,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+private const val PENDING = "Sync changes and resolve recovery drafts before deleting your account."
 
 data class AuthUiState(
     val session: AuthSession = AuthSession(),
@@ -53,6 +62,7 @@ class AuthViewModel(
     }
     val expenses = ExpenseController(viewModelScope)
     val calendar = CalendarController(viewModelScope)
+    private var profileRefresh: Job? = null
     private var expenseAccount: String? = null
 
     private fun bindExpenses() {
@@ -61,14 +71,35 @@ class AuthViewModel(
             !current.session.loading && !current.session.needsNewPassword &&
                 current.localData.ready && current.localData.accountId == it
         }
-        if (account == expenseAccount) return
+        val zone = current.localData.profile.zoneId
+        expenses.reportingZone = zone
+        shared.reportingZone = zone
+        if (account == expenseAccount) {
+            if (account != null) calendar.reportingZone(zone)
+            return
+        }
+        profileRefresh?.cancel()
         expenseAccount = account
         shared.bind(account, account?.let { (localData as? com.mytracker.app.core.database.AccountStorage)?.repository(it) }) {
             if (account != null) syncShared(account)
         }
         calendar.bind(account?.let { calendarSourceFactory?.invoke(it, localData, repository) })
         expenses.bind(if (account == null) null else expenseSourceFactory?.invoke(account, localData, repository))
-        if (account != null) onAccountReady(account)
+        if (account != null) {
+            calendar.reportingZone(zone)
+            onAccountReady(account)
+            if (repository is AccountApi && localData is AccountSettings) {
+                profileRefresh = viewModelScope.launch {
+                    try {
+                        localData.cacheProfile(account, repository.profile(account))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Offline startup retains the last verified account preferences.
+                    }
+                }
+            }
+        }
     }
 
     init {
@@ -142,6 +173,57 @@ class AuthViewModel(
         val accountId = state.value.session.userId ?: return
         if (state.value.busy) return
         perform { localData.setStartDestination(accountId, destination) }
+    }
+
+    fun display(appearance: Appearance, privacy: Boolean) {
+        val id = state.value.session.userId ?: return
+        if (!state.value.busy) perform { (localData as AccountSettings).display(id, appearance, privacy) }
+    }
+
+    fun saveProfile(profile: Profile) {
+        val id = state.value.session.userId ?: return
+        if (state.value.busy) return
+        perform {
+            profileRefresh?.cancelAndJoin()
+            val saved = (repository as AccountApi).profile(id, profile)
+            (localData as AccountSettings).cacheProfile(id, saved)
+        }
+    }
+
+    fun deleteAccount(password: String, confirmation: String) {
+        val ui = state.value
+        val account = ui.session.userId ?: return
+        val email = ui.session.email ?: return
+        if (ui.busy || password.isEmpty() || confirmation != "DELETE" || !ui.localData.ready ||
+            ui.localData.accountId != account || ui.session.needsNewPassword) return
+        perform {
+            if (ui.localData.totalPending > 0) throw AuthProblem(PENDING)
+            profileRefresh?.cancelAndJoin()
+            logoutInProgress = true
+            var deleted = false
+            try {
+                repository.signIn(email, password)
+                if (repository.session.value.userId != account) throw AuthProblem("Account changed. Sign in again.")
+                val count = (localData as AccountSettings).deleteAccount(account) {
+                    withTimeoutOrNull(30_000) {
+                        (repository as AccountApi).deleteAccount(account)
+                        deleted = true
+                    } ?: throw AuthProblem("Could not confirm deletion. Check your connection and sign in again.")
+                }
+                if (count > 0) throw AuthProblem(PENDING)
+                check(deleted)
+                message("Account deleted.")
+            } finally {
+                withContext(NonCancellable) {
+                    try {
+                        if (deleted) repository.signOut()
+                    } finally {
+                        logoutInProgress = false
+                        localData.switchAccount(repository.session.value.userId)
+                    }
+                }
+            }
+        }
     }
 
     fun retryLocalData() {

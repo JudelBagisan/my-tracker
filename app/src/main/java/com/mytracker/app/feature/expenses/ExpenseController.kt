@@ -48,8 +48,22 @@ class ExpenseController(private val scope: CoroutineScope) {
     private var deleteAttempt: Pair<String, String>? = null
     private var undoAttempt: String? = null
 
+    internal var reportingZone: ZoneId = ZoneId.of("Asia/Manila")
+        set(value) {
+            if (field == value) return
+            field = value
+            mutableState.update { state ->
+                if (state.filter.period != ExpensePeriod.ALL) state else {
+                    val today = LocalDate.now(value).toString()
+                    state.copy(filter = state.filter.copy(anchor = today, end = today))
+                }
+            }
+        }
+
+    fun defaultFilter() = ExpenseFilter(anchor = LocalDate.now(reportingZone).toString())
+
     fun bind(value: ExpenseDataSource?) {
-        generation++; task?.cancel(); source = value; deleteAttempt = null; undoAttempt = null; mutableState.value = ExpenseUiState()
+        generation++; task?.cancel(); source = value; deleteAttempt = null; undoAttempt = null; mutableState.value = ExpenseUiState(filter = defaultFilter())
         pendingTask?.cancel()
         if (value != null) {
             refresh()
@@ -93,7 +107,7 @@ class ExpenseController(private val scope: CoroutineScope) {
     fun startInBook(bookId: String) {
         if (state.value.loading || state.value.saving || state.value.draft != null) return
         val book = state.value.books.firstOrNull { bookId.isEmpty() || it.id == bookId } ?: return
-        mutableState.update { it.copy(draft = ExpenseDraft(bookId = book.id), selectedId = null, error = null, notice = null) }
+        mutableState.update { it.copy(draft = ExpenseDraft(bookId = book.id, date = LocalDate.now(reportingZone)), selectedId = null, error = null, notice = null) }
     }
     fun edit(change: (ExpenseDraft) -> ExpenseDraft) {
         if (state.value.saving) return

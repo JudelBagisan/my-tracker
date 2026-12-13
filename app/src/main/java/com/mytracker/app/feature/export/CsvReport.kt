@@ -56,24 +56,25 @@ internal fun CalendarState.exportRange(): ClosedRange<LocalDate> = when (view) {
 }
 
 internal fun activityCsv(events: List<ActivityRow>, range: ClosedRange<LocalDate>?, filter: AgendaFilter,
-    pending: Set<String>, name: String = "Personal calendar", collection: String? = null): CsvReport {
-    val first = range?.start?.atStartOfDay(agendaZone)?.toInstant()?.toEpochMilli()
-    val until = range?.endInclusive?.plusDays(1)?.atStartOfDay(agendaZone)?.toInstant()?.toEpochMilli()
+    pending: Set<String>, name: String = "Personal calendar", collection: String? = null,
+    zone: java.time.ZoneId = agendaZone): CsvReport {
+    val first = range?.start?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    val until = range?.endInclusive?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
     val rows = events.filter { e ->
         e.deletedAt == null && filter.matches(e) && when {
             range == null -> true
             e.startMillis == null -> e.date() in range
             else -> e.startMillis < requireNotNull(until) && (e.endMillis ?: (e.startMillis + 1)) > requireNotNull(first)
         }
-    }.distinctBy { it.id }.sortedWith(compareBy({ it.agendaDate() }, { it.startMillis }, { it.title })).map { e ->
-        fun display(date: ZonedDateTime?) = date?.withZoneSameInstant(agendaZone)
+    }.distinctBy { it.id }.sortedWith(compareBy({ it.agendaDate(zone) }, { it.startMillis }, { it.title })).map { e ->
+        fun display(date: ZonedDateTime?) = date?.withZoneSameInstant(zone)
             ?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME).orEmpty()
-        listOf(e.agendaDate().toString(), e.title, if (e.day != null) "Yes" else "No", display(e.start()),
+        listOf(e.agendaDate(zone).toString(), e.title, if (e.day != null) "Yes" else "No", display(e.start()),
             display(e.end()), e.zone.orEmpty(), e.status.label, e.location, e.notes,
             if (e.id in pending) "Pending" else "Synced")
     }
     val dates = range?.let { it.start.toString() + " – " + it.endInclusive } ?: "All dates"
-    return CsvReport("activities.csv", name + " · " + dates, rows.size.toString() + " activities · Manila time",
-        listOf("Date (YYYY-MM-DD)", "Activity", "All day", "Start (Asia/Manila)", "End (Asia/Manila)",
+    return CsvReport("activities.csv", name + " · " + dates, rows.size.toString() + " activities · ${zone.id}",
+        listOf("Date (YYYY-MM-DD)", "Activity", "All day", "Start (${zone.id})", "End (${zone.id})",
             "Original zone", "Status", "Location", "Notes", "Sync"), rows, collection)
 }

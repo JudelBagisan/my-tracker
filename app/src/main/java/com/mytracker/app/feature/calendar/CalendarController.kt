@@ -87,7 +87,8 @@ data class CalendarState(
     val draft: EventDraft? = null, val selected: String? = null,
     val busy: Boolean = false, val error: String? = null,
     val pending: Set<String> = emptySet(), val conflicts: List<ActivityConflict> = emptyList(),
-    val day: LocalDate = LocalDate.now(agendaZone), val view: CalendarView = CalendarView.DAY,
+    val zone: ZoneId = agendaZone,
+    val day: LocalDate = LocalDate.now(zone), val view: CalendarView = CalendarView.DAY,
     val filter: AgendaFilter = AgendaFilter(),
     val refreshFailed: Boolean = false,
     val reminders: Map<String, ReminderRow> = emptyMap(),
@@ -105,6 +106,10 @@ class CalendarController(private val scope: CoroutineScope) {
     private var task: Job? = null
     private var observer: Job? = null
     private var generation = 0
+
+    internal fun reportingZone(zone: ZoneId) {
+        mutable.update { if (it.zone == zone) it else it.copy(zone = zone, day = LocalDate.now(zone)) }
+    }
 
     fun bind(next: CalendarSource?) {
         generation++
@@ -150,7 +155,7 @@ class CalendarController(private val scope: CoroutineScope) {
 
     fun openActivity(id: String) {
         val row = state.value.events.firstOrNull { it.id == id } ?: return
-        mutable.update { it.copy(day = row.agendaDate(), view = CalendarView.DAY, selected = id, draft = null, error = null) }
+        mutable.update { it.copy(day = row.agendaDate(it.zone), view = CalendarView.DAY, selected = id, draft = null, error = null) }
     }
     fun filter(value: AgendaFilter) = mutable.update { it.copy(filter = value) }
     fun resolve(pair: ActivityConflict, choice: Resolution) {
@@ -191,7 +196,7 @@ class CalendarController(private val scope: CoroutineScope) {
         val original = current.events.firstOrNull { it.id == current.selected }
         val saved = current.reminders[current.selected]
         val reminder = saved?.takeIf { !it.delivered && it.due > System.currentTimeMillis() }?.spec()
-        mutable.update { it.copy(draft = EventDraft(calendar.id, original, date = original?.date() ?: current.day,
+        mutable.update { it.copy(draft = EventDraft(calendar.id, original, zone = original?.zone ?: current.zone.id, date = original?.date() ?: current.day,
             reminder = reminder), error = null) }
     }
 
@@ -231,7 +236,7 @@ class CalendarController(private val scope: CoroutineScope) {
             bound.save(row, operation, delete, current.draft?.reminder)
             val events = bound.list(row.calendarId)
             state.value.copy(events = events,
-                day = if (delete) current.day else row.agendaDate(), draft = null, busy = false,
+                day = if (delete) current.day else row.agendaDate(current.zone), draft = null, busy = false,
                 selected = row.id.takeUnless { delete })
         }
     }

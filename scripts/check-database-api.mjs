@@ -17,6 +17,9 @@ if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url ?? '') || !key?.startsWith(
 }
 
 const membershipChecks = {
+  '/rest/v1/rpc/account_profile': {},
+  '/rest/v1/rpc/transfer_collection': { p_collection: null, p_editor: null },
+  '/rest/v1/rpc/delete_my_account': { p_confirm_user: null },
   '/rest/v1/rpc/shared_collections': {},
   '/rest/v1/rpc/create_shared_collection': { p_id: null, p_kind: null, p_name: null },
   '/rest/v1/rpc/create_invitation': { p_collection: null, p_role: null, p_days: 7 },

@@ -73,8 +73,16 @@ android {
             }
         }
         release {
-            // Production signing and distribution belong to F29.
+            // Production credentials are never used for local review.
             isMinifyEnabled = false
+        }
+        create("candidate") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-rc"
+            matchingFallbacks += listOf("release")
+            if (hasTestSigning) signingConfig = signingConfigs.getByName("persistentTest")
         }
     }
 

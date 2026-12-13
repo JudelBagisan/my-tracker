@@ -55,7 +55,16 @@ internal class SharedFixture {
                 })
             }
             "pull_expenses" -> JsonArray(listOf(entry()))
-            "pull_activities", "list_members", "list_invitations" -> JsonArray(emptyList())
+            "pull_activities", "list_invitations" -> JsonArray(emptyList())
+            "list_members" -> buildJsonArray {
+                add(buildJsonObject { put("user_id", other); put("role", "editor"); put("display_name", "Sam") })
+            }
+            "transfer_collection" -> {
+                check(args.getValue("p_editor").jsonPrimitive.content == other)
+                check(args.getValue("p_collection").jsonPrimitive.content == book)
+                role = "editor"
+                JsonNull
+            }
             "apply_expense", "apply_activity" -> {
                 val change = args.getValue("p_change").jsonObject
                 lastWrite = change

@@ -1,6 +1,6 @@
 # My Tracker — Product and Feature-by-Feature Development Blueprint
 
-Build 18 adds offline shared edits and CSV export. See [offline and export checks](docs/offline-export.md) and [progress](docs/progress.md).
+Build 19 covers F28 and the signed F29 review candidate. See [privacy and deletion](docs/privacy.md), [release checks](docs/release-19.md) and [progress](docs/progress.md).
 Prepared: November 30, 2026 · Default timezone: Asia/Manila
 
 ## 1. Product objective
@@ -36,7 +36,7 @@ These defaults do not authorize paid subscriptions, automatic emails to other pe
 
 ## 2. Work in small sessions
 
-The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F26 and F27.
+The feature cards below are the implementation backlog. **Do one card per session by default, then stop and report.** The user can request a larger batch. The latest December 13 batch covers F28 and F29.
 
 Small tasks reduce repeated context and unnecessary work, but do not guarantee staying below a service usage limit. Build failures, integration issues, and device debugging may require a continuation session.
 
@@ -546,21 +546,23 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 
 ### F28 — Settings and account lifecycle
 
-- Status: pending
+- Status: implemented in build 19. Device review pending.
 - Depends on: F26.
 - Scope: profile/timezone/display preferences, reminder status, pending-change handling on logout, privacy settings, and account deletion workflow.
 - Acceptance: logout never silently discards unsynced work; account data stays isolated; deletion policy for owned shared collections is explicit and tested; remaining members cannot see abandoned private profile data.
-- Stop: lifecycle completeness. Resolve whether owned shared collections are deleted or transferred before implementing deletion.
+- Ownership rule: transfer to an existing editor before deletion when any other member remains. Delete owned collections with no other members. Preserve records and remove the departing profile in transferred collections.
 
 ### F29 — Release verification and signed build
 
-- Status: pending
+- Status: signed development candidate prepared. Phone installation, update and integration checks remain open.
 - Depends on: F27, F28.
 - Scope: remaining integration/device checks, accessible UI review, database upgrade checks, clean-install/update checks, privacy documentation, and signed release APK preparation.
 - Acceptance: required checks below are recorded; no unresolved high-impact data loss or authorization issue; release APK installs and upgrades correctly.
 - Stop: reviewable release candidate. Publishing to a store or changing production is a separate action.
 
 ## 8. Release acceptance checklist
+
+See [build 19 evidence](docs/release-19.md#acceptance-evidence) for automated coverage and outstanding hardware checks.
 
 - [ ] First registration, verification, login, recovery, session restoration, and logout work.
 - [ ] Expense totals use exact arithmetic and match daily/weekly/monthly/yearly reports.
@@ -576,9 +578,9 @@ Cards start **pending** and their status is updated as work proceeds. Dependenci
 - [ ] Account switching does not leak data or deliver another account's reminders.
 - [ ] Reports and exports honor selected filters and access boundaries.
 - [ ] Large text, empty/error/offline states, and chart accessibility are reviewed.
-- [ ] Existing local database upgrades preserve records and pending changes.
+- [x] Existing local database upgrades preserve records and pending changes.
 - [ ] CI signing secrets and server-side credentials are absent from source/APKs/logs.
-- [ ] Build/install/update steps and unresolved device limitations are documented.
+- [x] Build/install/update steps and unresolved device limitations are documented.
 
 ## 9. Enhancements after the first release
 

@@ -2,7 +2,9 @@
 
 Native Android expense tracker and scheduler. Development follows [blueprint.md](blueprint.md), one feature per session unless a larger batch is requested.
 
-**Build 18 adds offline collaboration and CSV export.** Install over build 17. Open Shared while connected before working offline. See [conflict review, recovery, exports and phone checks](docs/offline-export.md).
+**Build 19 is a signed development release candidate.** Update build 18 in place. Settings now includes profile, time zone, theme, screen protection, reminder status and account deletion. In Shared, transfer ownership to an editor before deleting an account that owns collections with other members. Read the [privacy guide](docs/privacy.md) and [release checks](docs/release-19.md).
+
+**Offline collaboration and CSV export.** Open Shared while connected before working offline. See [conflict review, recovery, exports and phone checks](docs/offline-export.md).
 
 Personal expenses sync between installations. Sign in online to download synced purchases. Offline changes upload when connected. Open Expenses to review competing edits, retry a sync or download the full history again. Unsynced purchases can still be lost if you discard them at sign-out. See [sync behavior and phone checks](docs/expense-sync.md).
 

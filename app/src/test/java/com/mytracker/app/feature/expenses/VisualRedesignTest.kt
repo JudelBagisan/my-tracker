@@ -28,6 +28,8 @@ import com.mytracker.app.core.database.ActivityRow
 import com.mytracker.app.feature.home.dashboard
 import com.mytracker.app.feature.home.Dashboard
 import com.mytracker.app.feature.shell.SettingsScreen
+import com.mytracker.app.feature.shell.SettingsActions
+import com.mytracker.app.core.database.LocalDataState
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -398,6 +400,14 @@ class VisualRedesignTest {
         compose.onNodeWithText("Members").performClick()
         awaitState { controller.state.value.managing }
         compose.onNodeWithText("Invite someone").assertIsDisplayed()
+        compose.onNodeWithText("Transfer ownership").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals("owner", data.role)
+        compose.onNodeWithText("Transfer ownership").performClick()
+        compose.onNodeWithText("Confirm").performClick()
+        awaitState { controller.state.value.selected?.role?.name == "EDITOR" }
+        compose.onNodeWithText("Members").assertDoesNotExist()
+        compose.onNodeWithText("Add").assertIsDisplayed()
     }
 
     private fun capture(name: String) {
@@ -422,7 +432,8 @@ class VisualRedesignTest {
                 MyTrackerTheme {
                     Surface(Modifier.fillMaxSize()) {
                         val modifier=Modifier.fillMaxSize().then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())).padding(20.dp)
-                        if(settings) SettingsScreen("test@example.com",null,false,false,{},start,3,{start=it},modifier)
+                        if(settings) SettingsScreen("test@example.com",null,false,false,{},start,3,{start=it},modifier,
+                            settings = SettingsActions(LocalDataState(pendingCount = 3), {}, { _, _ -> }, { _, _ -> error("Unexpected deletion") }))
                         else HomeScreen(data, data.date, {settings=true}, {}, {}, {}, modifier)
                     }
                 }
@@ -433,7 +444,53 @@ class VisualRedesignTest {
         compose.onNodeWithText("Start screen").performScrollTo().performClick()
         compose.onNodeWithText("Calendar").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Calendar",start) }
+        compose.onNodeWithText("Block screenshots and previews").performScrollTo().assertIsDisplayed()
         capture("settings-large-text")
+        compose.onNodeWithText("Delete account").performScrollTo().performClick()
+        compose.onNodeWithText("Unsynced changes").assertIsDisplayed()
+        compose.onNodeWithText("Delete permanently").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test fun themeSelection() {
+        var theme = ""
+        var deletes = 0
+        val settings = SettingsActions(LocalDataState(), {}, { mode, _ -> theme = mode.name }, { _, _ -> deletes++ })
+        compose.setContent {
+            MyTrackerTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsScreen("test@example.com", null, false, false, {}, "Home", 0, {},
+                        Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+                        settings = settings)
+                }
+            }
+        }
+        compose.onNodeWithText("Theme · System").performScrollTo().performClick()
+        compose.onNodeWithText("Dark").performClick()
+        compose.runOnIdle { assertEquals("Dark", theme); assertEquals(0, deletes) }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp") fun accountControlsRequireConfirmation() {
+        var deletes = 0
+        var canceled = false
+        // Exercise the form without relying on Robolectric to settle a secure IME window.
+        compose.setContent {
+            MyTrackerTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    com.mytracker.app.feature.shell.DeletionForm("test@example.com", 0, false,
+                        cancel = { canceled = true }) { _, _ -> deletes++ }
+                }
+            }
+        }
+        val confirm = compose.onNodeWithText("Delete permanently")
+        confirm.assertIsNotEnabled()
+        capture("delete-confirmation")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("sample")
+        confirm.assertIsNotEnabled()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("DELETE")
+        confirm.assertIsEnabled()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(canceled); assertEquals(0, deletes) }
     }
 
     @Test fun compareAndConfirmLatestOnly() {
